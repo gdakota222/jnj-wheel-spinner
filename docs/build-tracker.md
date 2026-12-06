@@ -1,8 +1,8 @@
 # Build Tracker — v1.0
 
-**Current version:** 1.0.0 — live, declared 2026-10-24
-**Current phase:** v1.0 done. Next: v1.1, starting with saved rosters (in discussion). Polish on hold until more people use it
-**Last updated:** 2026-10-24
+**Current version:** 1.0.0 live · **1.1.0 built 2026-12-06, not yet pushed** (saved rosters)
+**Current phase:** v1.1. Saved rosters built; sharing by QR next, once the owner answers D-073's questions. Polish on hold until more people use it
+**Last updated:** 2026-12-06
 **Companion docs:** [intent.md](intent.md) · [prd.md](prd.md) · [stack.md](stack.md) · [prompts.md](prompts.md)
 
 ---
@@ -31,7 +31,7 @@ so the history of *why* stays intact.
 | **Scope** | v1.0 — one complete session ([PRD § v1.0](prd.md)) |
 | **Versions shipped** | 0.1.0 → 1.0.0 — the whole ladder below |
 | **Blocked on** | Nothing |
-| **Next up** | v1.1 — saved rosters first ([PRD § v1.1](prd.md)); the design is being talked through before anything is built (D-068) |
+| **Next up** | Owner review of 1.1.0 (saved rosters, D-071) before it is pushed; then 1.1.1 share by QR and 1.1.2 in-app camera (D-072) |
 | **Second organizer** | Has 1.0.0 from 2026-10-24 to explore; first real use expected December 2026 |
 | **Live URL** | https://gdakota222.github.io/jnj-wheel-spinner/ |
 | **Repository** | https://github.com/gdakota222/jnj-wheel-spinner |
@@ -67,6 +67,9 @@ code drop — something that can be opened on the tablet and looked at.
 | **0.16.0** | Divisions on the wheel | The second spin shows only partners in the same division, labelled as such; re-spin aims at the right pool | ✅ Shipped 2026-10-24 |
 | **0.16.1–0.16.4** | Support and setup polish | Ko-fi, Venmo and QR codes on About; the owner's avatar; setup asks How it runs first and scrolls itself to the next question | ✅ Shipped 2026-10-24 |
 | **1.0.0** | **Live** | Both event blockers closed and the app run by someone other than its author | ✅ **Declared 2026-10-24** — bar met in rehearsal Round 4; same code as 0.16.4 (D-067) |
+| **1.1.0** | Saved rosters | Groups with Regulars and a Pool, the 1.0 list carried over as *My roster*, the nightly check-in, remembered How it runs, the end-of-night question | 🔨 Built 2026-12-06 — not pushed; waiting on the owner's review (D-071) |
+| **1.1.1** | Share a roster | Share Roster shows a QR code; a copy-and-paste code to send and receive | Planned (D-072) — needs D-073's answers |
+| **1.1.2** | Receive by camera | Camera preview inside the app; Chrome's built-in reader, a small bundled decoder for iPhone | Planned (D-072) — needs a real phone and an iPhone |
 
 **Why 0.9.x exists and was not planned.** The ladder above was written before the app had ever
 been in a room. The first real event produced a backlog large enough that shipping 1.0.0 on top of
@@ -93,6 +96,35 @@ backlog, worked through in order of what actually broke the night.
 ---
 
 ## Build log
+
+### 2026-12-06 — 1.1.0: saved rosters (built, not pushed)
+
+- **Groups.** *Start a Session* now asks *Which group?* first, every time, so the screen always says
+  whose night it is. Each group is a saved roster with **Regulars** and a **Pool**. New groups are
+  named on that screen; Edit on a group renames it or deletes it with a press-and-hold.
+- **The 1.0 list carries over** the first time 1.1.0 opens: it becomes *My roster*, everyone a
+  regular, with the device's division settings as its remembered ones. Birthdays saved on 1.0 are
+  dropped (they were always per night). The old storage key is read and left in place, untouched,
+  so an older build still finds its list. A 1.0 session running at the moment of the update carries
+  on exactly as it was.
+- **Who's here replaces the Dancers step.** Regulars start ticked, the pool unticked; tap to change.
+  New names are added as *Tonight only*, *Regulars* or *Pool* (an empty group defaults to Regulars,
+  so building a list the first time is not a pile of guests). Edit on a dancer renames, moves between
+  Regulars and the Pool, or takes them off the roster (confirmed). A new name matching someone in the
+  pool offers *Bring them in tonight* instead of only an error.
+- **The group remembers How it runs.** Its first night asks as before; after that the answers are
+  pre-filled and setup opens on Who's here. Supersedes part of D-015 and D-056 (see D-071).
+- **The end-of-night question.** However the night ends, everyone who is not a regular is asked
+  about: pool dancers who came (*Back to the pool* / *Make a regular*) and every guest, added at
+  check-in or during the night (*Don't save* / *Pool* / *Regulars*). Safe answers are preselected.
+  It survives a closed app and comes back first thing. Name and division fixes made during the night
+  go back to the roster; a role change does not.
+- **Birthdays say they are tonight only**, in the confirm dialog and in How it works.
+- **How it works** gains Groups, Who's here and End of the night.
+- Verified in the browser at 375×812: carry-over from a seeded 1.0 list, check-in, add/move/bring-in,
+  a session started with exactly tonight's dancers, crash resume, the review surviving a reload and
+  applying its answers, a second empty group, divisions on. No page scroll anywhere.
+- 185 tests pass (22 new: the roster model, the end-of-night logic, the carry-over).
 
 Newest first. Every entry dated.
 
@@ -929,6 +961,10 @@ from the first asset onward, because reconstructing provenance afterward is mise
 **before** payment, or it lands the project in the same position as an NC asset.
 
 ### D-015 — Prompts on/off is asked during setup, not defaulted
+
+> **Partly superseded by D-071** (2026-12-06): asked on a group's first night, then remembered for
+> that group and pre-filled. The Start summary keeps the answer visible.
+
 **Decision:** an explicit on/off control on the roster screen before the session starts.
 **Reasoning:** a default set the wrong way is only discovered mid-session, when changing it is
 disruptive. Asking costs one tap, and makes the prompt feature **visible to a second organizer who
@@ -1523,6 +1559,10 @@ re-render cannot reshuffle it mid-animation. Transforms and opacity only, so it 
 tablet. Sound is still v1.5.
 
 ### D-056 — Quick list: a practice mode that drops the spectacle
+
+> **Partly superseded by D-071** (2026-12-06): wheel or Quick list is now remembered per group, not
+> asked every session.
+
 **Decision:** a second way to run a session, chosen at setup beside the wheel: **Quick list**. The
 whole night's pairings appear at once as a numbered list. No wheel, no reveal, no challenges, no
 birthday jam, no crown or finale. Pairing follows the wheel's rules exactly — switches fill the
@@ -1750,13 +1790,65 @@ iPhone needs a small decoding library bundled with the app, so it still works of
 **Flagged:** a QR code has a size ceiling. A typical group fits easily; a very large roster may need
 to be compressed or split across codes. The build measures this rather than guessing.
 
+### D-071 — Saved rosters are built on the recommended answers, to be confirmed
+**Decision:** the owner asked for 1.1.0 to be planned and built in one sitting rather than answering
+the build chat's twelve questions first. The build follows that chat's recommendation on each
+question it needed; each is listed here so the owner can overturn any of them.
+1. **Settings are remembered per group.** A group's first night asks as today; later nights are
+   pre-filled and setup opens on Who's here. The Start summary still shows every answer.
+   *Supersedes D-015's "never defaulted" and D-056's "asked each session, never stored."*
+2. **Changes during the night are tonight's.** Someone added mid-night is a guest, asked about at the
+   end. Removing someone or *Someone left* touches tonight only.
+3. **Fixes go back, role changes don't.** A corrected name or division made during the night is saved
+   to the roster when the night ends; a role change stays tonight's. At check-in, every edit to a
+   person is an edit to the roster, because that is where the list is kept.
+4. **A new name that matches the pool** offers to bring that person in.
+5. **Which group? always shows**, even with one group. Managing dancers happens at check-in; managing
+   groups (new, rename, delete) on Which group?. A separate Rosters screen waits for Share (1.1.1).
+6. **Deleting a group is press-and-hold**, the only action here that cannot be undone.
+7. **The carried-over list is called *My roster*.** Old birthday marks are dropped; the device's
+   division settings become its remembered ones; a running session is untouched.
+8. **The end-of-night question is asked however the night ends**, including leaving early. It is the
+   only way off that screen, and it returns first thing if the app is closed before it is answered.
+
+**Added in the build, not in the questions:**
+- **Adding a dancer asks where they go**: Tonight only, Regulars or Pool. Tonight only is the default
+  once a group has regulars; an empty group defaults to Regulars. Without this, typing in a new
+  group's list for the first time would make everyone a guest and the end-of-night question 20 long.
+- **Moving a regular to the pool keeps them checked in tonight**, since they are usually standing
+  there when it happens.
+
+**Reasoning:** the owner's explicit go-ahead to build, and the build chat's recommendations were
+already reasoned through against the PRD. Recording each one as a choice rather than a fact keeps
+"surface gaps, don't smooth them" intact after the fact.
+
+### D-072 — The v1.1 roster ladder: 1.1.0 with the end-of-night question, then share, then camera
+**Decision:** the build chat proposed 1.1.0 (rosters), 1.1.1 (end-of-night), 1.1.2 (QR + paste),
+1.1.3 (camera). 1.1.0 and 1.1.1 ship together as **1.1.0**; sharing is renumbered **1.1.1** (QR shown,
+paste code) and **1.1.2** (camera inside the app).
+**Reasoning:** the build chat itself said 1.1.0 should not go live without the end-of-night question,
+because a guest added at check-in would vanish at the end of the night. Shipping them as one version
+says the same thing more simply.
+
+### D-073 — Open for the owner before sharing is built
+Carried over from the build chat, unanswered:
+1. **Largest real group**, regulars and pool together? (QR capacity: compression needed past ~60
+   dancers; one compressed code reads easily to ~60–80.)
+2. **Two new libraries**: a QR drawer and an iPhone decoder, ~40–60 KB together, the first code
+   beyond React to ship to the phone. OK?
+3. **Real-device testing for the camera**: the Samsung tablet, and whose iPhone?
+4. **Receiving a group whose name is already on the device**: name the copy "Wednesday social (2)",
+   and let *Replace* take the incoming settings too?
+
 ## Known issues and in-flight notes
 
 Discovered during the build, deferred within v1.0, and tracked here so nothing quietly
 disappears between checkpoints.
 
 ### Open — needs an answer from the owner
-- ~~Saved rosters — dance pools~~ — settled in D-070; spec in PRD § Saved rosters. Building next.
+- ~~Saved rosters — dance pools~~ — settled in D-070; spec in PRD § Saved rosters. Built in 1.1.0.
+- **Review 1.1.0 and confirm D-071's choices** before it is pushed to `main`.
+- **D-073's four questions** before sharing (1.1.1) is built.
 - **Re-share the guide on Drive.** The regenerated `organizer-guide.docx` is in the repo; any copy
   already on Google Drive is the 2026-10-05 version and has to be replaced by hand.
 
@@ -1773,6 +1865,15 @@ disappears between checkpoints.
 - ~~`projectPools` must be the code the session uses~~ — resolved in 0.3.0 by extracting `buildPools`.
 
 ### Open — flagged, resolvable without input
+- **Picking another group discards this group's unsaved check-in.** Guests added for tonight on a
+  group that never started its night are lost if a different group is picked. Which group? labels a
+  group whose check-in has guests or birthdays, but does not ask. Cheap to add a confirmation if it
+  ever bites. (found 1.1.0)
+- **A guest added *and* removed during the night is not asked about.** The working list no longer
+  holds them by the end. Guests added at check-in are always asked about, even if they leave early.
+  (found 1.1.0)
+- **The 1.0 roster key is never deleted.** Deliberate, so an older build still finds its list; it
+  simply stops being updated. (1.1.0)
 - **The About page reads as wordy.** Raised by the same colleague who did the original cold read,
   on the second look. Deliberately **not** acted on: one person's reaction to a page they will read
   once is thin evidence for a rewrite, and the owner's call is to wait and see whether it comes back

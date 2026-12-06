@@ -2,8 +2,9 @@
 
 **Status:** **v1.0 is done** — declared 1.0.0 on 2026-10-24 (D-067), after a real event and a passed
 handoff rehearsal. Parts of v1.2 and a practice mode shipped early. **v1.1 is next, saved rosters
-first** (D-068). Later versions outlined.
-**Last updated:** 2026-10-24
+first** (D-068). **Saved rosters built as 1.1.0 on 2026-12-06** (D-071), awaiting review; sharing
+next. Later versions outlined.
+**Last updated:** 2026-12-06
 **Progress:** see [build-tracker.md](build-tracker.md) · **Live:** https://gdakota222.github.io/jnj-wheel-spinner/
 **Companion doc:** [intent.md](intent.md) — why this exists, design principles, permanent non-goals.
 
@@ -195,9 +196,8 @@ working copy; the saved roster is the durable thing.
 - Changes made to dancers during a session belong to that session. Whether they are written
   back to the saved roster is the operator's explicit choice, never automatic — a one-night
   guest should not silently join the regulars.
-- **v1.0 as built collapses the two.** There is a single stored list, and editing it during a
-  session edits the same object the session draws from. This is a deliberate simplification
-  while the session loop is built; the separation arrives with multiple saved rosters in v1.1.
+- ~~**v1.0 as built collapses the two.**~~ Separated in 1.1.0: the session works on tonight's list,
+  and the saved roster changes only through check-in edits and the end-of-night question (D-071).
 
 - Add and remove dancers; each marked **Leader**, **Follower**, or **Switch**.
 - **Rename a dancer.** Typos happen, and a wrong name on the wheel is visible to the whole room.
@@ -207,7 +207,7 @@ working copy; the saved roster is the durable thing.
 - If two dancers still collide (same first name and last initial), the operator may **use a
   number in place of the last name** — "Sarah M 1", "Sarah M 2". Inelegant on purpose: it
   always works and takes a second.
-- **One roster, persisted on the device.** Multiple saved rosters are v1.1.
+- ~~**One roster, persisted on the device.**~~ Multiple saved rosters shipped in 1.1.0.
 - **Removing a dancer mid-session requires confirmation.** If removal unbalances the pools,
   the confirmation says so plainly — that the short pool will be recycled — *before* the
   removal happens. The operator is never surprised by recycling.
@@ -587,8 +587,9 @@ panel, last-dancer spin with a special treatment. v1.0 is fully specified and re
 
 ## v1.1 — Self-sufficiency
 
-> **Next up (D-068), saved rosters first.** The roster design below predates real use and is being
-> re-talked before it is built — expect this section to change.
+> **In progress.** Saved rosters are built as **1.1.0** (D-071, D-072); sharing by QR is 1.1.1 and the
+> in-app camera 1.1.2, waiting on the owner's answers in D-073. Deck authoring, Options and the rest
+> follow.
 
 **Goal:** run events without touching source code.
 
@@ -675,7 +676,20 @@ Where a birthday is set, and in How it works, the app states that it lasts for t
 becomes a named roster (all regulars) the first time the new version opens. Nothing an operator has
 entered is lost — including the second organizer's, which she starts entering at 1.0.0.
 
+**As built in 1.1.0 (D-071).** Where the spec above left a gap, the build chose:
+- *Start a Session* asks **Which group?** first, always. Groups are created, renamed and deleted
+  (press and hold) there. The Dancers step becomes **Who's here**.
+- A new dancer is added as **Tonight only**, **Regulars** or **Pool**; an empty group defaults to
+  Regulars. A name matching someone in the pool offers to bring them in.
+- Someone added during the night is a guest. Removing someone during the night is tonight only.
+- Name and division fixes made during the night are saved back; a role change is not.
+- A group's first night asks How it runs; later nights are pre-filled and open on Who's here.
+- The end-of-night question is asked however the night ends, and comes back if the app is closed
+  before it is answered.
+
 ### Open questions — v1.1
+- **Before sharing is built (D-073):** largest real group; two new libraries (~40–60 KB); which
+  iPhone tests the camera; naming a received copy whose name is already on the device.
 - ~~Should a saved roster remember its **last-used deck and prompts on/off**, or is that
   per-session?~~ **Answered (D-069):** it remembers the group's last-used settings.
 - When a deck is edited **mid-session**, do the edits affect the live pool immediately?

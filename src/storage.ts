@@ -9,6 +9,13 @@ import type { Dancer, Role } from './domain/roster';
 import type { SessionState } from './domain/session';
 import type { PracticeState } from './domain/practice';
 import { DEFAULT_DIVISION_SETTINGS, type DivisionSettings } from './domain/divisions';
+import {
+  forRoster,
+  makeRoster,
+  type NightReview,
+  type SavedRoster,
+  type Tonight,
+} from './domain/rosters';
 
 const ROSTER_KEY = 'jnj:v1:roster';
 const EXCLUDED_PROMPTS_KEY = 'jnj:v1:excluded-prompts';
@@ -362,5 +369,164 @@ export function saveDivisionSettings(settings: DivisionSettings): void {
     localStorage.setItem(DIVISION_SETTINGS_KEY, JSON.stringify(settings));
   } catch {
     // The choice simply resets next time.
+  }
+}
+
+/**
+ * Saved rosters (v1.1).
+ *
+ * New keys rather than a rewrite of the old one: the 1.0 roster key is read once
+ * to carry it over and then left alone, so going back to an older build still
+ * finds its list. Every write is tiny and goes on every change, as before.
+ */
+const ROSTERS_KEY = 'jnj:v1:rosters';
+const ROSTERS_SCHEMA = 1;
+const TONIGHT_KEY = 'jnj:v1:tonight';
+const REVIEW_KEY = 'jnj:v1:night-review';
+const ACTIVE_ROSTER_KEY = 'jnj:v1:active-roster';
+
+/** The name the 1.0 list is given when it becomes a roster. Renamable. */
+export const CARRIED_OVER_NAME = 'My roster';
+
+function isRoster(value: unknown): value is SavedRoster {
+  if (typeof value !== 'object' || value === null) return false;
+  const r = value as Record<string, unknown>;
+  return (
+    typeof r.id === 'string' &&
+    typeof r.name === 'string' &&
+    Array.isArray(r.regulars) &&
+    Array.isArray(r.pool)
+  );
+}
+
+function cleanRoster(r: SavedRoster): SavedRoster {
+  return {
+    id: r.id,
+    name: r.name,
+    regulars: r.regulars.filter(isDancer).map(forRoster),
+    pool: r.pool.filter(isDancer).map(forRoster),
+    settings: typeof r.settings === 'object' && r.settings !== null ? r.settings : {},
+  };
+}
+
+/**
+ * Pure carry-over, for testing: the 1.0 list becomes "My roster", all regulars,
+ * with the device's division settings as its remembered ones. Birthdays were
+ * always per night and are dropped. An empty list carries nothing over.
+ */
+export function migrateLegacyRoster(
+  legacy: readonly Dancer[],
+  divisions: DivisionSettings,
+): SavedRoster[] {
+  if (legacy.length === 0) return [];
+  return [makeRoster(CARRIED_OVER_NAME, [...legacy], { divisions })];
+}
+
+/**
+ * Load every saved roster, carrying the 1.0 list over the first time.
+ *
+ * The carried-over roster is written straight away, so it is created exactly
+ * once and keeps the same id from then on.
+ */
+export function loadRosters(): SavedRoster[] {
+  try {
+    const raw = localStorage.getItem(ROSTERS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+      if (parsed && parsed.schema === ROSTERS_SCHEMA && Array.isArray(parsed.rosters)) {
+        return parsed.rosters.filter(isRoster).map(cleanRoster);
+      }
+      // A newer or damaged shape: keep it on the device untouched rather than
+      // overwrite it, and run with nothing rather than half-read it.
+      localStorage.setItem(`${ROSTERS_KEY}:unreadable`, raw);
+    }
+    const carried = migrateLegacyRoster(loadRoster(), loadDivisionSettings());
+    saveRosters(carried);
+    return carried;
+  } catch {
+    return [];
+  }
+}
+
+export function saveRosters(rosters: readonly SavedRoster[]): boolean {
+  try {
+    localStorage.setItem(ROSTERS_KEY, JSON.stringify({ schema: ROSTERS_SCHEMA, rosters }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Tonight's check-in, plus the working list once the night has started. */
+export type StoredTonight = Tonight & { dancers: Dancer[] | null };
+
+export function loadTonight(): StoredTonight | null {
+  try {
+    const raw = localStorage.getItem(TONIGHT_KEY);
+    if (!raw) return null;
+    const t = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!t || typeof t.rosterId !== 'string' || !Array.isArray(t.here) || !Array.isArray(t.guests))
+      return null;
+    return {
+      rosterId: t.rosterId,
+      here: t.here.filter((x): x is string => typeof x === 'string'),
+      guests: t.guests.filter(isDancer),
+      birthdays: Array.isArray(t.birthdays)
+        ? t.birthdays.filter((x): x is string => typeof x === 'string')
+        : [],
+      dancers: Array.isArray(t.dancers) ? t.dancers.filter(isDancer) : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveTonight(tonight: StoredTonight | null): void {
+  try {
+    if (tonight) localStorage.setItem(TONIGHT_KEY, JSON.stringify(tonight));
+    else localStorage.removeItem(TONIGHT_KEY);
+  } catch {
+    // The banner from the session write already covers a device that is not saving.
+  }
+}
+
+/** The end-of-night questions, kept until answered — even across a closed app. */
+export function loadReview(): NightReview | null {
+  try {
+    const raw = localStorage.getItem(REVIEW_KEY);
+    if (!raw) return null;
+    const r = JSON.parse(raw) as NightReview | null;
+    if (!r || typeof r.rosterId !== 'string' || !Array.isArray(r.items)) return null;
+    const items = r.items.filter((i) => isDancer(i?.dancer));
+    return items.length ? { ...r, items } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveReview(review: NightReview | null): void {
+  try {
+    if (review) localStorage.setItem(REVIEW_KEY, JSON.stringify(review));
+    else localStorage.removeItem(REVIEW_KEY);
+  } catch {
+    // Nothing useful to do.
+  }
+}
+
+/** The group picked last, so a one-group operator lands on it. */
+export function loadActiveRosterId(): string | null {
+  try {
+    return localStorage.getItem(ACTIVE_ROSTER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveActiveRosterId(id: string | null): void {
+  try {
+    if (id) localStorage.setItem(ACTIVE_ROSTER_KEY, id);
+    else localStorage.removeItem(ACTIVE_ROSTER_KEY);
+  } catch {
+    // Nothing to do.
   }
 }

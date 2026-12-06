@@ -3,11 +3,26 @@ import { AboutScreen } from './screens/AboutScreen';
 import { HowItWorksScreen } from './screens/HowItWorksScreen';
 import { PracticeScreen } from './screens/PracticeScreen';
 import { PromptBankScreen } from './screens/PromptBankScreen';
+import { GroupsScreen } from './screens/GroupsScreen';
+import { ReviewScreen } from './screens/ReviewScreen';
 import { RosterScreen } from './screens/RosterScreen';
 import { SessionScreen } from './screens/SessionScreen';
 import { TitleScreen } from './screens/TitleScreen';
 import type { Dancer } from './domain/roster';
-import type { DivisionSettings } from './domain/divisions';
+import { DEFAULT_DIVISION_SETTINGS, type DivisionSettings } from './domain/divisions';
+import {
+  applyReview,
+  buildReview,
+  makeRoster,
+  reconcileTonight,
+  startTonight,
+  syncBack,
+  tonightsDancers,
+  type NightReview,
+  type RosterSettings,
+  type SavedRoster,
+  type Tonight,
+} from './domain/rosters';
 import {
   createPractice,
   practiceReducer,
@@ -27,10 +42,15 @@ import { ALL_DECKS_ID, DEFAULT_DECK_ID, findDeck, promptsInPlay } from './domain
 import {
   clearPractice,
   clearSession,
-  loadDivisionSettings,
   loadPractice,
-  saveDivisionSettings,
   savePractice,
+  loadRosters,
+  saveRosters,
+  loadTonight,
+  saveTonight,
+  loadReview,
+  saveReview,
+  type StoredTonight,
   hasSeenAbout,
   markAboutSeen,
   loadActiveDeckId,
@@ -40,13 +60,21 @@ import {
   loadRoster,
   loadSession,
   saveExcludedPrompts,
-  saveRoster,
   saveSession,
 } from './storage';
 import { useExitGuard } from './hooks/useExitGuard';
 import './styles/app.css';
 
-type Screen = 'title' | 'roster' | 'session' | 'practice' | 'bank' | 'about' | 'how';
+type Screen =
+  | 'title'
+  | 'groups'
+  | 'roster'
+  | 'review'
+  | 'session'
+  | 'practice'
+  | 'bank'
+  | 'about'
+  | 'how';
 
 /** What setup hands over when the night starts: the wheel, or the Quick list (D-056). */
 export type StartChoice =
@@ -98,9 +126,31 @@ const restoredPractice = restored ? null : loadPractice();
 
 const openOnAbout = restored === null && restoredPractice === null && !hasSeenAbout();
 
+/** Saved rosters, carried over from the 1.0 list on the first launch of v1.1. */
+const initialRosters = loadRosters();
+const initialTonight = loadTonight();
+/** Unanswered end-of-night questions come back first (D-071). */
+const pendingReview = restored || restoredPractice ? null : loadReview();
+
+/**
+ * Who is on the floor. A night under way keeps its working list with tonight's
+ * check-in; a 1.0 session still running at the update falls back to the old
+ * single roster, which is exactly what it was started from.
+ */
+const initialDancers: Dancer[] =
+  initialTonight?.dancers ?? (restored || restoredPractice ? loadRoster() : []);
+
 export default function App() {
   const [screen, setScreen] = useState<Screen>(
-    restored ? 'session' : restoredPractice ? 'practice' : openOnAbout ? 'about' : 'title',
+    restored
+      ? 'session'
+      : restoredPractice
+        ? 'practice'
+        : pendingReview
+          ? 'review'
+          : openOnAbout
+            ? 'about'
+            : 'title',
   );
   /** True only for the launch that introduces the app, not for later visits. */
   const [aboutIsWelcome, setAboutIsWelcome] = useState(openOnAbout);
@@ -110,8 +160,19 @@ export default function App() {
   const [activeDeckId, setActiveDeckId] = useState<string>(() => loadActiveDeckId(DEFAULT_DECK_ID));
   const [storageBroken, setStorageBroken] = useState(() => !isStorageWritable());
   const [wasResumed, setWasResumed] = useState(restored !== null || restoredPractice !== null);
-  const [divisionSettings, setDivisionSettings] = useState<DivisionSettings>(() =>
-    loadDivisionSettings(),
+  const [rosters, setRosters] = useState<SavedRoster[]>(initialRosters);
+  /** Tonight's check-in, without the working list (that lives in `state.dancers`). */
+  const [tonight, setTonight] = useState<Tonight | null>(() => {
+    if (!initialTonight) return null;
+    const { dancers: _list, ...rest } = initialTonight;
+    void _list;
+    return rest;
+  });
+  const [review, setReview] = useState<NightReview | null>(pendingReview);
+  const activeRoster = rosters.find((r) => r.id === tonight?.rosterId) ?? null;
+  /** Matching by division is remembered per group now (D-071), and loaded when one is picked. */
+  const [divisionSettings, setDivisionSettings] = useState<DivisionSettings>(
+    () => activeRoster?.settings.divisions ?? DEFAULT_DIVISION_SETTINGS,
   );
 
   /**
@@ -126,7 +187,7 @@ export default function App() {
     practice: PracticeState | null;
     dancers: Dancer[];
     past: Snapshot[];
-  }>(() => ({ session: restored, practice: restoredPractice, dancers: loadRoster(), past: [] }));
+  }>(() => ({ session: restored, practice: restoredPractice, dancers: initialDancers, past: [] }));
 
   const { session, practice, dancers, past } = state;
 
@@ -158,8 +219,21 @@ export default function App() {
   // Persist on every change rather than on a timer. The data is tiny and the
   // event is slow, so there is no reason to risk losing an edit.
   useEffect(() => {
-    saveRoster(dancers);
-  }, [dancers]);
+    if (!saveRosters(rosters)) setStorageBroken(true);
+  }, [rosters]);
+
+  /** The night under way is saved with its check-in, so a crash brings back both. */
+  const nightRunning = session !== null || practice !== null;
+  useEffect(() => {
+    const stored: StoredTonight | null = tonight
+      ? { ...tonight, dancers: nightRunning ? dancers : null }
+      : null;
+    saveTonight(stored);
+  }, [tonight, dancers, nightRunning]);
+
+  useEffect(() => {
+    saveReview(review);
+  }, [review]);
 
   useEffect(() => {
     saveExcludedPrompts(excludedPrompts);
@@ -168,10 +242,6 @@ export default function App() {
   useEffect(() => {
     saveActiveDeckId(activeDeckId);
   }, [activeDeckId]);
-
-  useEffect(() => {
-    saveDivisionSettings(divisionSettings);
-  }, [divisionSettings]);
 
   useEffect(() => {
     if (!practice) {
@@ -329,11 +399,6 @@ export default function App() {
       };
     });
 
-  /** Roster changes outside a session are free — setup is not a thing to undo. */
-  function setDancers(next: Dancer[]) {
-    setState((current) => ({ ...current, dancers: next }));
-  }
-
   function undo() {
     setState((current) => {
       const previous = current.past[current.past.length - 1];
@@ -349,13 +414,32 @@ export default function App() {
     });
   }
 
-  function startSession(choice: StartChoice) {
+  function updateRoster(next: SavedRoster) {
+    setRosters((all) => all.map((r) => (r.id === next.id ? next : r)));
+  }
+
+  /** Pick tonight's group. A check-in already under way for it is picked back up. */
+  function pickGroup(id: string) {
+    const roster = rosters.find((r) => r.id === id);
+    if (!roster) return;
+    setTonight((current) =>
+      current && current.rosterId === id ? reconcileTonight(roster, current) : startTonight(roster),
+    );
+    setDivisionSettings(roster.settings.divisions ?? DEFAULT_DIVISION_SETTINGS);
+    setScreen('roster');
+  }
+
+  function startSession(choice: StartChoice, remember: RosterSettings) {
+    if (!activeRoster || !tonight) return;
     setWasResumed(false);
+    updateRoster({ ...activeRoster, settings: remember });
+    const tonightList = tonightsDancers(activeRoster, tonight);
     if (choice.mode === 'list') {
       setState((current) => ({
         ...current,
+        dancers: tonightList,
         session: null,
-        practice: createPractice(current.dancers, divisionSettings),
+        practice: createPractice(tonightList, divisionSettings),
         past: [],
       }));
       setScreen('practice');
@@ -363,9 +447,10 @@ export default function App() {
     }
     setState((current) => ({
       ...current,
+      dancers: tonightList,
       practice: null,
       session: createSession(
-        current.dancers,
+        tonightList,
         choice.order,
         choice.promptsEnabled,
         deckInPlay,
@@ -376,19 +461,55 @@ export default function App() {
     setScreen('session');
   }
 
-  function endPractice() {
+  /**
+   * The night is over, however it ended.
+   *
+   * Fixes to a person (name, division) go back to the roster; then everyone who
+   * is not a regular is asked about before anything else can happen (D-071).
+   * With nothing to ask, setup opens again on the same group, as it always has.
+   */
+  function endNight() {
+    const roster = activeRoster;
+    const finalDancers = dancers;
     setWasResumed(false);
-    setState((current) => ({ ...current, practice: null, past: [] }));
+    setState((current) => ({ ...current, session: null, practice: null, dancers: [], past: [] }));
+    clearSession();
     clearPractice();
+    setTonight(null);
+    if (!roster) {
+      setScreen('groups');
+      return;
+    }
+    const synced = syncBack(roster, finalDancers);
+    updateRoster(synced);
+    const questions = buildReview(synced, tonight, finalDancers);
+    if (questions) {
+      setReview(questions);
+      setScreen('review');
+      return;
+    }
+    setTonight(startTonight(synced));
     setScreen('roster');
   }
 
+  function finishReview(answered: NightReview) {
+    const roster = rosters.find((r) => r.id === answered.rosterId);
+    setReview(null);
+    if (!roster) {
+      setScreen('groups');
+      return;
+    }
+    const next = applyReview(roster, answered);
+    updateRoster(next);
+    setTonight(startTonight(next));
+    setDivisionSettings(next.settings.divisions ?? DEFAULT_DIVISION_SETTINGS);
+    setScreen('roster');
+  }
+
+  const endPractice = endNight;
   function endSession() {
     setLocked(false);
-    setWasResumed(false);
-    setState((current) => ({ ...current, session: null, past: [] }));
-    clearSession();
-    setScreen('roster');
+    endNight();
   }
 
   const banner = storageBroken ? (
@@ -470,15 +591,50 @@ export default function App() {
         backLabel={bankReturn === 'roster' ? 'Roster' : 'Title screen'}
       />
     );
-  } else if (screen === 'roster') {
+  } else if (screen === 'review' && review) {
+    view = <ReviewScreen review={review} onDone={finishReview} />;
+  } else if (screen === 'groups' || (screen === 'roster' && (!activeRoster || !tonight))) {
+    view = (
+      <GroupsScreen
+        rosters={rosters}
+        inProgressId={
+          // Only a check-in that would lose something if another group were picked.
+          tonight && (tonight.guests.length > 0 || tonight.birthdays.length > 0)
+            ? tonight.rosterId
+            : null
+        }
+        onPick={pickGroup}
+        onCreate={(name) => {
+          const made = makeRoster(name);
+          setRosters((all) => [...all, made]);
+        }}
+        onRename={(id, name) =>
+          setRosters((all) => all.map((r) => (r.id === id ? { ...r, name } : r)))
+        }
+        onDelete={(id) => {
+          setRosters((all) => all.filter((r) => r.id !== id));
+          if (tonight?.rosterId === id) setTonight(null);
+        }}
+        onBack={() => setScreen('title')}
+      />
+    );
+  } else if (screen === 'roster' && activeRoster && tonight) {
     view = (
       <RosterScreen
-        dancers={dancers}
-        onChange={setDancers}
-        onBack={() => setScreen('title')}
+        key={activeRoster.id}
+        roster={activeRoster}
+        tonight={tonight}
+        onChange={(roster, next) => {
+          updateRoster(roster);
+          setTonight(next);
+        }}
+        onBack={() => setScreen('groups')}
         onStartSession={startSession}
         divisionSettings={divisionSettings}
-        onDivisionSettingsChange={setDivisionSettings}
+        onDivisionSettingsChange={(next) => {
+          setDivisionSettings(next);
+          updateRoster({ ...activeRoster, settings: { ...activeRoster.settings, divisions: next } });
+        }}
         promptsInPlay={deckInPlay.length}
         deckName={activeDeck.name}
         deckTotal={activeDeck.prompts.length}
@@ -492,10 +648,10 @@ export default function App() {
   } else {
     view = (
       <TitleScreen
-        rosterCount={dancers.length}
+        groupCount={rosters.length}
         promptsInPlay={deckInPlay.length}
         promptsTotal={activeDeck.prompts.length}
-        onStartSession={() => setScreen('roster')}
+        onStartSession={() => setScreen('groups')}
         onOpenBank={() => {
           setBankReturn('title');
           setScreen('bank');

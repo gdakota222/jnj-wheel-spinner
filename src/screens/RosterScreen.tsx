@@ -1,37 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { CheckIn } from '../components/CheckIn';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { HoldButton } from '../components/HoldButton';
 import type { StartChoice } from '../App';
 import {
-  DIVISIONS,
-  DIVISION_LABELS,
   countCouples,
   dancersMissingDivision,
-  divisionSides,
   unpairableGroups,
-  type Division,
   type DivisionSettings,
-  type Side,
 } from '../domain/divisions';
-import { useLongPress } from '../hooks/useLongPress';
-import type { SpinOrder } from '../domain/session';
+import { adviseOnSize, buildPools, projectPools, type Dancer } from '../domain/roster';
 import {
-  ROLE_LABELS,
-  adviseOnSize,
-  buildPools,
-  checkName,
-  makeDancer,
-  normalizeName,
-  projectPools,
-  type Dancer,
-  type Role,
-} from '../domain/roster';
+  tonightsDancers,
+  type RosterSettings,
+  type SavedRoster,
+  type Tonight,
+} from '../domain/rosters';
+import type { SpinOrder } from '../domain/session';
 
 type Props = {
-  dancers: Dancer[];
-  onChange: (next: Dancer[]) => void;
+  roster: SavedRoster;
+  tonight: Tonight;
+  /** One update for both, because adding a regular changes the roster and tonight together. */
+  onChange: (roster: SavedRoster, tonight: Tonight) => void;
   onBack: () => void;
-  onStartSession: (choice: StartChoice) => void;
+  onStartSession: (choice: StartChoice, remember: RosterSettings) => void;
   divisionSettings: DivisionSettings;
   onDivisionSettingsChange: (next: DivisionSettings) => void;
   /** How many challenges are left in play after Prompt Bank set-asides. */
@@ -44,14 +37,14 @@ type Props = {
   onEditBundles: () => void;
 };
 
-const ROLES: readonly Role[] = ['leader', 'follower', 'switch'];
-
 type OrderChoice = SpinOrder | 'random';
 
-/** The wheel, or the Quick list for practice (D-056). Asked each session, never stored. */
+/**
+ * The wheel, or the Quick list for practice (D-056). Asked on a group's first
+ * night, then remembered for that group and pre-filled (D-071 supersedes the
+ * "never stored" half of D-056).
+ */
 type Mode = 'wheel' | 'list';
-
-const SIDE_LABEL: Record<Side, string> = { leaders: 'Lead', followers: 'Follow' };
 
 /**
  * Setting up is three steps, not one long page.
@@ -68,18 +61,20 @@ const SIDE_LABEL: Record<Side, string> = { leaders: 'Lead', followers: 'Follow' 
  *
  * How it runs comes first because it shapes the roster: matching by division
  * puts a division picker on every dancer, so that choice is made before the
- * names go in rather than discovered after.
+ * names go in rather than discovered after. Once a group has run a night its
+ * answers are remembered, and setup opens on the check-in instead.
  */
 const STEPS = [
   { id: 'running', label: 'How it runs' },
-  { id: 'dancers', label: 'Dancers' },
+  { id: 'dancers', label: 'Who’s here' },
   { id: 'start', label: 'Start' },
 ] as const;
 
 type StepId = (typeof STEPS)[number]['id'];
 
 export function RosterScreen({
-  dancers,
+  roster,
+  tonight,
   onChange,
   onBack,
   onStartSession,
@@ -91,24 +86,25 @@ export function RosterScreen({
   mixedBundles,
   onEditBundles,
 }: Props) {
-  const [step, setStep] = useState<StepId>('running');
-  const [mode, setMode] = useState<Mode | null>(null);
-  const [orderChoice, setOrderChoice] = useState<OrderChoice>('leaders');
-  const [draftDivisions, setDraftDivisions] = useState<Partial<Record<Side, Division>>>({});
-  const [promptsEnabled, setPromptsEnabled] = useState<boolean | null>(null);
-  const [draftName, setDraftName] = useState('');
-  const [draftRole, setDraftRole] = useState<Role>('leader');
-  const [error, setError] = useState<string | null>(null);
+  const remembered = roster.settings;
+  const [mode, setMode] = useState<Mode | null>(remembered.mode ?? null);
+  const [orderChoice, setOrderChoice] = useState<OrderChoice>(remembered.order ?? 'leaders');
+  const [promptsEnabled, setPromptsEnabled] = useState<boolean | null>(
+    remembered.mode === 'wheel' ? (remembered.promptsEnabled ?? null) : null,
+  );
+  const [step, setStep] = useState<StepId>(
+    remembered.mode === 'list' || (remembered.mode === 'wheel' && remembered.promptsEnabled !== undefined)
+      ? 'dancers'
+      : 'running',
+  );
   const [birthdayCandidate, setBirthdayCandidate] = useState<Dancer | null>(null);
-  /** The dancer whose name is being corrected, if any. One at a time. */
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [renameDraft, setRenameDraft] = useState('');
-  const [renameError, setRenameError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
   const runningRef = useRef<HTMLDivElement>(null);
   /** The question to bring up next on How it runs. A fresh object per answer, so
       answering the same question twice still scrolls. */
   const [nextQuestion, setNextQuestion] = useState<{ id: string } | null>(null);
+
+  /** Tonight's dancers, as the session will see them. */
+  const dancers = useMemo(() => tonightsDancers(roster, tonight), [roster, tonight]);
 
   /**
    * Each answer on How it runs brings the next question up to the top, so the
@@ -173,16 +169,25 @@ export function RosterScreen({
         : null;
 
   function start() {
+    const remember: RosterSettings = {
+      ...remembered,
+      mode: mode ?? undefined,
+      divisions: divisionSettings,
+      ...(mode === 'wheel' ? { order: orderChoice, promptsEnabled: promptsEnabled === true } : {}),
+    };
     if (mode === 'list') {
-      onStartSession({ mode: 'list' });
+      onStartSession({ mode: 'list' }, remember);
       return;
     }
-    onStartSession({
-      mode: 'wheel',
-      order:
-        orderChoice === 'random' ? (Math.random() < 0.5 ? 'leaders' : 'followers') : orderChoice,
-      promptsEnabled: promptsEnabled === true,
-    });
+    onStartSession(
+      {
+        mode: 'wheel',
+        order:
+          orderChoice === 'random' ? (Math.random() < 0.5 ? 'leaders' : 'followers') : orderChoice,
+        promptsEnabled: promptsEnabled === true,
+      },
+      remember,
+    );
   }
 
   const stepIndex = STEPS.findIndex((s) => s.id === step);
@@ -194,77 +199,20 @@ export function RosterScreen({
     start: dancersReady && runningReady,
   };
 
-  function addDancer(event: React.FormEvent) {
-    event.preventDefault();
-    const result = checkName(draftName, dancers);
-    if (!result.ok) {
-      setError(result.reason);
-      return;
-    }
-    const made = makeDancer(result.name, draftRole);
-    if (divisionsOn) {
-      const sides = divisionSides(made);
-      if (sides.includes('leaders') && draftDivisions.leaders) made.leadDivision = draftDivisions.leaders;
-      if (sides.includes('followers') && draftDivisions.followers)
-        made.followDivision = draftDivisions.followers;
-    }
-    onChange([...dancers, made]);
-    setDraftName('');
-    setError(null);
-    inputRef.current?.focus();
-  }
-
-  function setRole(id: string, role: Role) {
-    onChange(dancers.map((d) => (d.id === id ? { ...d, role } : d)));
-  }
-
-  function setDivision(id: string, side: Side, division: Division | undefined) {
-    const field = side === 'leaders' ? 'leadDivision' : 'followDivision';
-    onChange(dancers.map((d) => (d.id === id ? { ...d, [field]: division } : d)));
-  }
-
-  function remove(id: string) {
-    onChange(dancers.filter((d) => d.id !== id));
-  }
-
-  function startRename(dancer: Dancer) {
-    setEditingId(dancer.id);
-    setRenameDraft(dancer.name);
-    setRenameError(null);
-  }
-
-  function cancelRename() {
-    setEditingId(null);
-    setRenameError(null);
-  }
-
-  /**
-   * Correct a typo before the night starts.
-   *
-   * The first thing a stranger hit in the handoff rehearsal: a misspelled name
-   * could be fixed mid-session but not here, where it was typed. Same control and
-   * same checks as renaming mid-session, so there is one way to learn — minus
-   * the confirmation, because nothing is live yet and setup edits are free.
-   */
-  function saveRename(dancer: Dancer) {
-    // Checked against everyone *except* this dancer, so keeping the same name is
-    // never reported as clashing with itself.
-    const others = dancers.filter((d) => d.id !== dancer.id);
-    const result = checkName(renameDraft, others);
-    if (!result.ok) {
-      setRenameError(result.reason);
-      return;
-    }
-    if (result.name !== dancer.name) {
-      onChange(dancers.map((d) => (d.id === dancer.id ? { ...d, name: result.name } : d)));
-    }
-    cancelRename();
-  }
-
+  /** Birthdays are tonight's only, and never reach the saved roster (D-069). */
   function toggleBirthday(dancer: Dancer) {
-    onChange(dancers.map((d) => (d.id === dancer.id ? { ...d, isBirthday: !d.isBirthday } : d)));
+    const on = tonight.birthdays.includes(dancer.id);
+    onChange(roster, {
+      ...tonight,
+      birthdays: on
+        ? tonight.birthdays.filter((id) => id !== dancer.id)
+        : [...tonight.birthdays, dancer.id],
+    });
     setBirthdayCandidate(null);
   }
+  const candidateIsBirthday = birthdayCandidate
+    ? tonight.birthdays.includes(birthdayCandidate.id)
+    : false;
 
   return (
     <div className="shell shell--setup">
@@ -274,9 +222,9 @@ export function RosterScreen({
           type="button"
           onClick={() => (stepIndex === 0 ? onBack() : setStep(STEPS[stepIndex - 1].id))}
         >
-          {stepIndex === 0 ? '← Title screen' : `← ${STEPS[stepIndex - 1].label}`}
+          {stepIndex === 0 ? '← Groups' : `← ${STEPS[stepIndex - 1].label}`}
         </button>
-        <h1 className="screen-title">Set up the session</h1>
+        <h1 className="screen-title">{roster.name}</h1>
       </header>
 
       {/* Where you are, what is left, and a way straight to any of it. */}
@@ -305,210 +253,17 @@ export function RosterScreen({
         <div className="panel panel__scroll">
           {/* This step scrolls as one. Pinning the form as well was tried and
               undone: on a 375px phone the form and the counts come to more than
-              the height the panel has, which left the list of names six pixels
-              tall. The complaint being answered here was the button below the
-              fold, and the pinned step bar and primary button answer it. */}
-          <form className="add" onSubmit={addDancer} noValidate>
-            <label className="add__label" htmlFor="dancer-name">
-              Dancer name
-            </label>
-            <input
-              id="dancer-name"
-              ref={inputRef}
-              className="add__input"
-              type="text"
-              value={draftName}
-              placeholder="Sarah M"
-              autoComplete="off"
-              autoCapitalize="words"
-              onChange={(e) => {
-                setDraftName(e.target.value);
-                if (error) setError(null);
-              }}
-              aria-describedby={error ? 'name-error' : 'name-hint'}
-              aria-invalid={error ? true : undefined}
-            />
-            <p className="add__hint" id="name-hint">
-              Include a last name or initial so no two dancers can be confused.
-            </p>
-
-            <fieldset className="roles">
-              <legend className="add__label">Role</legend>
-              {ROLES.map((role) => (
-                <button
-                  key={role}
-                  type="button"
-                  className="roles__option"
-                  aria-pressed={draftRole === role}
-                  onClick={() => setDraftRole(role)}
-                >
-                  {ROLE_LABELS[role]}
-                </button>
-              ))}
-            </fieldset>
-
-            {divisionsOn && (
-              <div className="division-pickers">
-                {divisionSides({ id: '', name: '', role: draftRole }).map((side) => (
-                  <DivisionPicker
-                    key={side}
-                    id={`draft-division-${side}`}
-                    label={`${SIDE_LABEL[side]} division`}
-                    value={draftDivisions[side]}
-                    onChange={(v) => setDraftDivisions((cur) => ({ ...cur, [side]: v }))}
-                  />
-                ))}
-              </div>
-            )}
-
-            {error && (
-              <p className="add__error" id="name-error" role="alert">
-                {error}
-              </p>
-            )}
-
-            <button className="add__submit" type="submit">
-              Add dancer
-            </button>
-          </form>
-
-          <section className="advice" data-level={advice.level} aria-live="polite">
-            <h2 className="advice__headline">{advice.headline}</h2>
-            <p className="advice__detail">{advice.detail}</p>
-            <dl className="counts">
-              <div className="counts__item">
-                <dt>Leaders</dt>
-                <dd>{projection.leaders}</dd>
-              </div>
-              <div className="counts__item">
-                <dt>Followers</dt>
-                <dd>{projection.followers}</dd>
-              </div>
-              <div className="counts__item">
-                <dt>Switches</dt>
-                <dd>{projection.switches}</dd>
-              </div>
-            </dl>
-            {projection.switches > 0 && projection.couples > 0 && (
-              <p className="advice__note">
-                With switches shared out, that dances as {projection.balancedLeaders} leaders and{' '}
-                {projection.balancedFollowers} followers.
-              </p>
-            )}
-          </section>
-
-          <section className="list" aria-labelledby="list-title">
-            <h2 className="list__title" id="list-title">
-              {dancers.length === 0
-                ? 'No dancers yet'
-                : `${dancers.length} ${dancers.length === 1 ? 'dancer' : 'dancers'}`}
-            </h2>
-
-            {dancers.length === 0 ? (
-              <p className="list__empty">
-                Added dancers appear here. The roster is saved on this device, so it will still be
-                here next time.
-              </p>
-            ) : (
-              <ul className="list__items">
-                {dancers.map((dancer) =>
-                  editingId === dancer.id ? (
-                    <li key={dancer.id} className="dancer dancer--editing">
-                      <div className="edit-row__form">
-                        <label className="add__label" htmlFor={`setup-rename-${dancer.id}`}>
-                          New name for {dancer.name}
-                        </label>
-                        <input
-                          id={`setup-rename-${dancer.id}`}
-                          className="add__input"
-                          value={renameDraft}
-                          autoFocus
-                          autoComplete="off"
-                          autoCapitalize="words"
-                          onChange={(e) => {
-                            setRenameDraft(e.target.value);
-                            if (renameError) setRenameError(null);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') saveRename(dancer);
-                            if (e.key === 'Escape') cancelRename();
-                          }}
-                          aria-invalid={renameError ? true : undefined}
-                        />
-                        {renameError && (
-                          <p className="add__error" role="alert">
-                            {renameError}
-                          </p>
-                        )}
-                        <div className="edit-row__buttons">
-                          <button className="dialog__cancel" type="button" onClick={cancelRename}>
-                            Cancel
-                          </button>
-                          <button
-                            className="dialog__confirm"
-                            type="button"
-                            onClick={() => saveRename(dancer)}
-                            disabled={normalizeName(renameDraft).length === 0}
-                          >
-                            Save name
-                          </button>
-                        </div>
-                      </div>
-                    </li>
-                  ) : (
-                  <li key={dancer.id} className="dancer" data-birthday={dancer.isBirthday === true}>
-                    <DancerName dancer={dancer} onHold={() => setBirthdayCandidate(dancer)} />
-                    {divisionsOn && (
-                      <div className="division-pickers division-pickers--row">
-                        {divisionSides(dancer).map((side) => (
-                          <DivisionPicker
-                            key={side}
-                            id={`division-${dancer.id}-${side}`}
-                            label={`${SIDE_LABEL[side]}`}
-                            srLabel={`${SIDE_LABEL[side]} division for ${dancer.name}`}
-                            value={side === 'leaders' ? dancer.leadDivision : dancer.followDivision}
-                            onChange={(v) => setDivision(dancer.id, side, v)}
-                          />
-                        ))}
-                      </div>
-                    )}
-                    <div className="dancer__controls">
-                      <button
-                        className="dancer__remove"
-                        type="button"
-                        onClick={() => startRename(dancer)}
-                      >
-                        Rename
-                        <span className="visually-hidden"> {dancer.name}</span>
-                      </button>
-                      <label className="dancer__role">
-                        <span className="visually-hidden">Role for {dancer.name}</span>
-                        <select
-                          value={dancer.role}
-                          onChange={(e) => setRole(dancer.id, e.target.value as Role)}
-                        >
-                          {ROLES.map((role) => (
-                            <option key={role} value={role}>
-                              {ROLE_LABELS[role]}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <button
-                        className="dancer__remove"
-                        type="button"
-                        onClick={() => remove(dancer.id)}
-                      >
-                        Remove
-                        <span className="visually-hidden"> {dancer.name}</span>
-                      </button>
-                    </div>
-                  </li>
-                  ),
-                )}
-              </ul>
-            )}
-          </section>
+              the height the panel has. The pinned step bar and primary button
+              keep the way on in view. */}
+          <CheckIn
+            roster={roster}
+            tonight={tonight}
+            onChange={onChange}
+            divisionsOn={divisionsOn}
+            projection={projection}
+            advice={advice}
+            onBirthday={setBirthdayCandidate}
+          />
         </div>
       )}
 
@@ -671,7 +426,8 @@ export function RosterScreen({
             </fieldset>
           </section>
 
-          {/* Asked, never defaulted (D-015). A default set the wrong way is only
+          {/* Asked on a group's first night, then remembered (D-071 supersedes D-015's
+              "never defaulted"; the Start summary keeps every answer visible). A default set the wrong way is only
               discovered mid-session, when changing it is disruptive — and asking
               makes the feature visible to an organiser who has never seen the app. */}
           <section className="card" data-question="challenges">
@@ -735,7 +491,7 @@ export function RosterScreen({
                 term="Dancers"
                 detail={
                   dancersReady
-                    ? `${dancers.length} on the roster · ${projection.couples} ${
+                    ? `${dancers.length} here tonight · ${projection.couples} ${
                         projection.couples === 1 ? 'couple' : 'couples'
                       } will dance`
                     : 'Not enough to pair yet'
@@ -853,20 +609,21 @@ export function RosterScreen({
       {birthdayCandidate && (
         <ConfirmDialog
           title={
-            birthdayCandidate.isBirthday
+            candidateIsBirthday
               ? `Remove the birthday from ${birthdayCandidate.name}?`
               : `Is ${birthdayCandidate.name} the birthday dancer?`
           }
           body={
-            birthdayCandidate.isBirthday
+            candidateIsBirthday
               ? 'They will be drawn like anyone else, with no jam.'
-              : `When ${birthdayCandidate.name} is drawn, the session stops for a birthday jam — whichever spin lands on them.`
+              : `When ${birthdayCandidate.name} is drawn, the session stops for a birthday jam — whichever spin lands on them. Tonight only: birthdays are never saved to the roster.`
           }
-          confirmLabel={birthdayCandidate.isBirthday ? 'Remove' : 'Yes, it is their birthday'}
+          confirmLabel={candidateIsBirthday ? 'Remove' : 'Yes, it is their birthday'}
           onConfirm={() => toggleBirthday(birthdayCandidate)}
           onCancel={() => setBirthdayCandidate(null)}
         />
       )}
+
 
       {/* Pinned, on every step. The button that moves you on is never something
           that has to be scrolled to. */}
@@ -924,63 +681,5 @@ function SummaryRow({ term, detail, ok, onFix }: SummaryRowProps) {
         <span className="visually-hidden"> {term}</span>
       </button>
     </div>
-  );
-}
-
-type DancerNameProps = {
-  dancer: Dancer;
-  onHold: () => void;
-};
-
-/**
- * The dancer's name, which doubles as the hidden way to mark a birthday dancer:
- * press and hold. Undiscoverable on purpose — nobody should stumble into it —
- * and always confirmed, so a stray hold costs one tap.
- */
-function DancerName({ dancer, onHold }: DancerNameProps) {
-  const hold = useLongPress(onHold);
-  return (
-    <span className="dancer__name" {...hold}>
-      {dancer.name}
-      {dancer.isBirthday && (
-        <span className="dancer__birthday" title="Birthday dancer">
-          🎉 birthday
-        </span>
-      )}
-    </span>
-  );
-}
-
-type DivisionPickerProps = {
-  id: string;
-  label: string;
-  /** A fuller name for screen readers, when the visible label is short. */
-  srLabel?: string;
-  value: Division | undefined;
-  onChange: (next: Division | undefined) => void;
-};
-
-/** One role's division. "Not set" is a real choice and is matched as Novice (D-061). */
-function DivisionPicker({ id, label, srLabel, value, onChange }: DivisionPickerProps) {
-  return (
-    <label className="division-picker" htmlFor={id}>
-      <span className="division-picker__label" aria-hidden={srLabel ? true : undefined}>
-        {label}
-      </span>
-      {srLabel && <span className="visually-hidden">{srLabel}</span>}
-      <select
-        id={id}
-        value={value ?? ''}
-        data-unset={value === undefined}
-        onChange={(e) => onChange(e.target.value === '' ? undefined : (e.target.value as Division))}
-      >
-        <option value="">Not set (Novice)</option>
-        {DIVISIONS.map((d) => (
-          <option key={d} value={d}>
-            {DIVISION_LABELS[d]}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }

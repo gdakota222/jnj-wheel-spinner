@@ -8,7 +8,8 @@ type Props = {
   onOpenBank: () => void;
   onOpenHow: () => void;
   onOpenAbout: () => void;
-  rosterCount: number;
+  /** How many saved groups this device holds. */
+  groupCount: number;
   promptsInPlay: number;
   promptsTotal: number;
 };
@@ -29,7 +30,7 @@ export function TitleScreen({
   onOpenBank,
   onOpenHow,
   onOpenAbout,
-  rosterCount,
+  groupCount,
   promptsInPlay,
   promptsTotal,
 }: Props) {
@@ -55,9 +56,9 @@ export function TitleScreen({
         <button className="menu__item menu__item--primary" type="button" onClick={onStartSession}>
           <span className="menu__label">Start a Session</span>
           <span className="menu__note">
-            {rosterCount === 0
-              ? 'Build your roster first'
-              : `${rosterCount} ${rosterCount === 1 ? 'dancer' : 'dancers'} on the roster`}
+            {groupCount === 0
+              ? 'Name your first group'
+              : `${groupCount} saved ${groupCount === 1 ? 'group' : 'groups'}`}
           </span>
         </button>
 
@@ -84,7 +85,7 @@ export function TitleScreen({
       {/* What is not here yet, said plainly — principle 1 — in one line rather
           than three buttons that cannot be pressed. */}
       <p className="coming">
-        Coming: Saved Rosters and Options in v1.1 · Share Bundles in v1.4
+        Coming: roster sharing and Options in v1.1 · Share Bundles in v1.4
       </p>
 
       <footer className="shell__foot">

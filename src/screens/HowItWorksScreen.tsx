@@ -30,17 +30,29 @@ const TABS: { id: string; label: string; items: Item[] }[] = [
     label: 'Setting up',
     items: [
       {
+        name: 'Groups',
+        what: 'One saved roster per group, each with Regulars and a Pool. Start a Session asks which group first.',
+      },
+      {
+        name: 'Who’s here',
+        what: 'Regulars start checked in; untick anyone who is out. Tick pool dancers in. Add a guest for tonight only.',
+      },
+      {
+        name: 'End of the night',
+        what: 'The app asks where pool dancers who came and new guests belong. Nobody joins a group until you say so.',
+      },
+      {
         name: 'Roles',
         what: 'Leader, Follower or Switch. Switches are shared out to keep both sides even.',
       },
       { name: 'Rename', what: 'Fix a typo with Rename beside any name.' },
       {
         name: 'Birthday dancer 🎉',
-        what: 'Press and hold a name. When they are drawn, everything stops for a birthday jam.',
+        what: 'Press and hold a name. When they are drawn, everything stops for a birthday jam. Tonight only: never saved to the group.',
       },
       {
         name: 'Wheel or Quick list',
-        what: 'Chosen each time you start. Same roster either way — see Practice.',
+        what: 'Asked on a group’s first night, then remembered for that group. Change it at setup any time.',
       },
       {
         name: 'Who goes first',
