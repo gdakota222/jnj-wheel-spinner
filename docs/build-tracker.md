@@ -68,7 +68,7 @@ code drop — something that can be opened on the tablet and looked at.
 | **0.16.1–0.16.4** | Support and setup polish | Ko-fi, Venmo and QR codes on About; the owner's avatar; setup asks How it runs first and scrolls itself to the next question | ✅ Shipped 2026-10-24 |
 | **1.0.0** | **Live** | Both event blockers closed and the app run by someone other than its author | ✅ **Declared 2026-10-24** — bar met in rehearsal Round 4; same code as 0.16.4 (D-067) |
 | **1.1.0** | Saved rosters | Groups with Regulars and a Pool, the 1.0 list carried over as *My roster*, the nightly check-in, remembered How it runs, the end-of-night question; revised for the owner's notes: Rosters tile, Group tab, nights saved by date (D-074) | ✅ Shipped 2026-12-06 after the owner tried it and asked for D-074 to D-077 |
-| **1.1.1** | Share a roster | Share Roster shows a QR code; a copy-and-paste code to send and receive | Planned (D-072) — needs D-073's answers |
+| **1.1.1** | Share a roster | Share Roster shows a QR code; a copy-and-paste code to send and receive | Planned (D-072); D-073 answered in D-078 |
 | **1.1.2** | Receive by camera | Camera preview inside the app; Chrome's built-in reader, a small bundled decoder for iPhone | Planned (D-072) — needs a real phone and an iPhone |
 
 **Why 0.9.x exists and was not planned.** The ladder above was written before the app had ever
@@ -1945,6 +1945,18 @@ matches by division, because it is about the person, not the night.
 ### D-077 — Add only when asked, and the whole wheel night kept
 Adopted 2026-12-06. Add forms on Rosters and Who's here fold behind a button once a roster has
 people. A saved wheel night keeps its challenges, winners and all-skate.
+
+### D-078 — D-073 answered: sharing's limits and choices
+Answered by the owner 2026-12-06, one at a time:
+1. **Size.** Plan for about 40 dancers (regulars and pool together); most rosters will be 10 to 20.
+   Bigger events have bigger apps. One QR code covers this without strain.
+2. **Libraries.** Approved: a QR drawer and an iPhone QR decoder, about 40 to 60 KB together.
+3. **Devices.** Build now. Test on his Android first; an iPhone (a coworker's or a dancer's) later
+   in the week. iPhone scanning stays marked unconfirmed until then.
+4. **A received roster whose name is already on the device.** The receiver chooses, and the app
+   says plainly what each does: **Keep both** (the incoming one becomes "Wednesday practice (2)"),
+   **Rename** it straight away, or **Merge** the two, with no duplicate people. How a duplicate is
+   resolved in a merge: still being asked.
 
 ## Known issues and in-flight notes
 
