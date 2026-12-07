@@ -16,7 +16,13 @@ import {
   type Section,
   type Tonight,
 } from '../domain/rosters';
-import { describePair, formatNightDate, sortNights, type NightLog } from '../domain/history';
+import {
+  describePair,
+  formatNightDate,
+  sortNights,
+  winnersOf,
+  type NightLog,
+} from '../domain/history';
 
 type Props = {
   rosters: SavedRoster[];
@@ -253,6 +259,7 @@ function NightList({
             <span className="menu__note">
               {showGroup ? `${n.groupName} · ` : ''}
               {n.mode === 'list' ? 'Quick list' : 'Wheel'} · {coupleCount(n)}
+              {winnersOf(n) ? ` · 👑 ${describePair(winnersOf(n)!)}` : ''}
             </span>
           </button>
         </li>
@@ -291,6 +298,8 @@ function GroupView({
   const [name, setName] = useState('');
   const [role, setRole] = useState<Role>('leader');
   const [section, setSection] = useState<Section>('regulars');
+  /** The Add form stays folded away until wanted, so the list is what you see (D-077). */
+  const [adding, setAdding] = useState(roster.regulars.length + roster.pool.length === 0);
   const [draftDivisions, setDraftDivisions] = useState<Partial<Record<Side, Division>>>({});
   const [error, setError] = useState<string | null>(null);
 
@@ -435,6 +444,11 @@ function GroupView({
           </div>
         ) : (
           <div className="edit-row__more rosters__actions">
+            {!adding && (
+              <button className="dancer__remove rosters__add-toggle" type="button" onClick={() => setAdding(true)}>
+                + Add someone
+              </button>
+            )}
             <button
               className="dancer__remove"
               type="button"
@@ -447,16 +461,13 @@ function GroupView({
               Rename or delete
             </button>
             <button className="dancer__remove" type="button" onClick={onExplain}>
-              What do these mean?
+              Help
             </button>
           </div>
         )}
-        <p className="list__caption">
-          Set each dancer&rsquo;s WSDC level once here. It comes with them every night and is used
-          when you match by division. Not set counts as Novice.
-        </p>
-
-        {/* In the scroll, not pinned: pinned, the form left room for two dancers on a phone. */}
+        {/* In the scroll, not pinned, and only when asked for: pinned, the form left room
+            for two dancers on a phone. */}
+        {adding && (
         <form className="add add--compact rosters__add" onSubmit={add} noValidate>
           <label className="add__label" htmlFor="bank-name">
             Add someone
@@ -515,7 +526,14 @@ function GroupView({
               {error}
             </p>
           )}
+          <p className="list__caption">
+            WSDC level comes with them every night. Not set counts as Novice.
+          </p>
+          <button className="link-button" type="button" onClick={() => setAdding(false)}>
+            Done adding
+          </button>
         </form>
+        )}
 
         {(['regulars', 'pool'] as const).map((s) => (
           <section className="list" key={s} aria-labelledby={`bank-${s}`}>
@@ -586,6 +604,22 @@ function NightView({ night, backLabel, onBack, onDelete }: NightViewProps) {
       </p>
 
       <div className="panel panel__scroll">
+        {(winnersOf(night) || night.allSkate) && (
+          <dl className="summary night__summary">
+            {winnersOf(night) && (
+              <div className="summary__row" data-ok="true">
+                <dt className="summary__term">Winners</dt>
+                <dd className="summary__detail">👑 {describePair(winnersOf(night)!)}</dd>
+              </div>
+            )}
+            {night.allSkate && (
+              <div className="summary__row" data-ok="true">
+                <dt className="summary__term">All-skate</dt>
+                <dd className="summary__detail">{night.allSkate}</dd>
+              </div>
+            )}
+          </dl>
+        )}
         <ol className="list__items night__pairs">
           {night.pairs.map((p, i) => (
             <li key={i} className="dancer night__pair">

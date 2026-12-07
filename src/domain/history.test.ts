@@ -57,3 +57,24 @@ describe('a night with no group', () => {
     expect(buildUnsavedReview(null, [], null)).toBeNull();
   });
 });
+
+describe('a wheel night saved', () => {
+  it('keeps each couple’s challenge, the crowned couple and the all-skate', async () => {
+    const { pairsFromSession, allSkateOf } = await import('./history');
+    const leader = { id: 'a', name: 'Ana B', role: 'leader' as const };
+    const follower = { id: 'b', name: 'Cleo D', role: 'follower' as const };
+    const session = {
+      log: [
+        { leader, follower, prompt: { id: 'p', name: 'Freeze frame', description: '' } },
+        { leader: follower, follower: leader, prompt: null },
+      ],
+      winner: 1,
+      allSkate: { id: 's', name: 'Everybody spins', description: '' },
+    } as unknown as Parameters<typeof pairsFromSession>[0];
+    expect(pairsFromSession(session)).toEqual([
+      { leader: 'Ana B', follower: 'Cleo D', prompt: 'Freeze frame' },
+      { leader: 'Cleo D', follower: 'Ana B', winner: true },
+    ]);
+    expect(allSkateOf(session)).toBe('Everybody spins');
+  });
+});

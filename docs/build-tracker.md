@@ -97,6 +97,23 @@ backlog, worked through in order of what actually broke the night.
 
 ## Build log
 
+### 2026-12-06 — 1.1.0: Add folded away, and wheel nights saved whole (built, not pushed)
+
+The owner's next notes (D-077), aimed at less scrolling:
+
+- **Rosters page:** *+ Add someone* sits beside *Rename or delete* and *Help* (was *What do these
+  mean?*); the Add form opens only when tapped, with *Done adding* to fold it again. An empty roster
+  opens with it showing.
+- **Who's here:** on a roster that already has people, *+ Add a dancer* is a button and the form
+  opens only when tapped. A night with no roster, or an empty roster, still opens with the form,
+  since adding is the only thing to do.
+- **Wheel nights saved whole.** Each couple's challenge and the crowned couple were already kept;
+  the all-skate now is too. A saved night shows *Winners* and *All-skate* at the top, and Past nights
+  lists show the winners.
+- Verified at 375×812: both folds open and close; a sample wheel night (added for the check, then
+  removed) shows winners, all-skate and challenges. No page scroll. 192 tests pass (1 new). Not
+  verified end to end: crowning and an all-skate on a live wheel night through to the save.
+
 ### 2026-12-06 — 1.1.0: WSDC levels on the Rosters page (built, not pushed)
 
 The owner asked to set each dancer's WSDC level on the Rosters page, so it is not typed in every
@@ -1917,6 +1934,10 @@ editor; Quick list wording now says *night* instead of *practice*.
 Adopted 2026-12-06. The Rosters page sets each dancer's WSDC level (lead and/or follow, by role),
 stored on the roster and carried into every night. Shown always on Rosters, even when no roster
 matches by division, because it is about the person, not the night.
+
+### D-077 — Add only when asked, and the whole wheel night kept
+Adopted 2026-12-06. Add forms on Rosters and Who's here fold behind a button once a roster has
+people. A saved wheel night keeps its challenges, winners and all-skate.
 
 ## Known issues and in-flight notes
 

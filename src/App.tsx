@@ -11,6 +11,7 @@ import { TitleScreen } from './screens/TitleScreen';
 import type { Dancer } from './domain/roster';
 import { DEFAULT_DIVISION_SETTINGS, type DivisionSettings } from './domain/divisions';
 import {
+  allSkateOf,
   pairsFromPractice,
   pairsFromSession,
   type NightLog,
@@ -543,6 +544,7 @@ export default function App() {
           pairs,
           danced: finalDancers.map((d) => d.name),
           satOut: (roster?.regulars ?? []).filter((d) => !here.has(d.id)).map((d) => d.name),
+          ...(session && allSkateOf(session) ? { allSkate: allSkateOf(session) } : {}),
         }
       : null;
     setWasResumed(false);

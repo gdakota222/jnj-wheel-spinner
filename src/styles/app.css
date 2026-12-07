@@ -3473,3 +3473,20 @@
 .rosters__add {
   margin-bottom: var(--gap);
 }
+
+/* Add, folded away until wanted (D-077). */
+.checkin__add-toggle {
+  width: 100%;
+  margin-bottom: var(--gap-sm);
+  background: transparent;
+  border-style: dashed;
+}
+
+.rosters__add-toggle {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.night__summary {
+  margin: 0 0 var(--gap-sm);
+}

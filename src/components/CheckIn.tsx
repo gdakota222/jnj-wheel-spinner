@@ -84,6 +84,14 @@ export function CheckIn({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Dancer | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  /**
+   * On a roster that already has people, the Add form waits behind a button, so
+   * the list is what you see first (D-077). An empty roster or a night with no
+   * roster opens with it, since adding is the only thing to do.
+   */
+  const [adding, setAdding] = useState(
+    unsaved || roster.regulars.length + roster.pool.length === 0,
+  );
   /** Explained once, the first time a roster's lists appear (D-075). */
   const [terms, setTerms] = useState(() => !unsaved && !hasSeenTip('roster-terms'));
   const closeTerms = () => {
@@ -231,6 +239,11 @@ export function CheckIn({
 
   return (
     <>
+      {!adding ? (
+        <button className="menu__item checkin__add-toggle" type="button" onClick={() => setAdding(true)}>
+          <span className="menu__label">+ Add a dancer</span>
+        </button>
+      ) : (
       <form className="add" onSubmit={add} noValidate>
         <label className="add__label" htmlFor="dancer-name">
           Add a dancer
@@ -316,7 +329,13 @@ export function CheckIn({
         <button className="add__submit" type="submit">
           {unsaved ? 'Add' : addAs === 'guest' ? 'Add for tonight' : `Add to ${ADD_AS_LABEL[addAs].toLowerCase()}`}
         </button>
+        {!unsaved && (
+          <button className="link-button" type="button" onClick={() => setAdding(false)}>
+            Done adding
+          </button>
+        )}
       </form>
+      )}
 
       <section className="advice" data-level={advice.level} aria-live="polite">
         <h2 className="advice__headline">{advice.headline}</h2>

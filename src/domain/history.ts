@@ -31,6 +31,8 @@ export type NightLog = {
   danced: string[];
   /** Regulars of the group who were not there. */
   satOut: string[];
+  /** The challenge everyone danced at the end of a wheel night, if one was called (D-077). */
+  allSkate?: string;
 };
 
 /** Today in the device's own time zone, as YYYY-MM-DD. */
@@ -64,6 +66,16 @@ export function pairsFromSession(session: SessionState): NightPair[] {
     ...(c.prompt ? { prompt: c.prompt.name } : {}),
     ...(session.winner === i ? { winner: true } : {}),
   }));
+}
+
+/** The finale of a wheel night, when there was one. */
+export function allSkateOf(session: SessionState): string | undefined {
+  return session.allSkate?.name;
+}
+
+/** The crowned couple of a saved night, if any. */
+export function winnersOf(night: NightLog): NightPair | undefined {
+  return night.pairs.find((p) => p.winner);
 }
 
 /**
