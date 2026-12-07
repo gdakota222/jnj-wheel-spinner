@@ -1956,7 +1956,11 @@ Answered by the owner 2026-12-06, one at a time:
 4. **A received roster whose name is already on the device.** The receiver chooses, and the app
    says plainly what each does: **Keep both** (the incoming one becomes "Wednesday practice (2)"),
    **Rename** it straight away, or **Merge** the two, with no duplicate people. How a duplicate is
-   resolved in a merge: still being asked.
+   resolved in a merge is the receiver's choice too: two merge options, **Merge, keep mine** (the
+   roster already on the phone wins every difference) and **Merge, take theirs** (the incoming
+   roster wins). Mine, open to change: a detail left blank on the winning side (a WSDC level never
+   set) is filled from the other; the winning side also decides whether someone is a Regular or in
+   the Pool; nobody appears twice; past nights are never touched.
 
 ## Known issues and in-flight notes
 
