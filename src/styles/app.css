@@ -3338,3 +3338,85 @@
 .review__choices {
   margin: 0;
 }
+
+/* -------------------------------------------------- rosters bank (D-074) */
+
+/* Four tiles: two by two on a phone, one row on anything wider. */
+.tiles {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+}
+
+@media (min-width: 40rem) {
+  .tiles {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.groups__pick[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.rosters__actions {
+  margin: 0 0 var(--gap-sm);
+}
+
+.rosters__rename {
+  margin-bottom: var(--gap);
+}
+
+.rosters__opts {
+  display: flex;
+  gap: var(--gap-xs);
+  margin-top: var(--gap-xs);
+}
+
+.rosters__opts .dancer__role,
+.rosters__opts select {
+  flex: 1;
+  width: 100%;
+}
+
+.rosters__delete {
+  margin-top: var(--gap);
+}
+
+.night__pair {
+  justify-content: flex-start;
+  gap: var(--gap-sm);
+}
+
+.night__number {
+  flex: none;
+  min-width: 1.5rem;
+  color: var(--text-dim);
+  font-weight: 700;
+  text-align: right;
+}
+
+.night__crown {
+  color: var(--accent);
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+.review__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-xs);
+  margin-bottom: var(--gap-sm);
+}
+
+.review__toggle {
+  margin: 0;
+}
+
+.review__date {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.groups > li > .groups__pick {
+  width: 100%;
+}

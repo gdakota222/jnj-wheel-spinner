@@ -48,6 +48,8 @@ type Props = {
   advice: SizeAdvice;
   /** Press and hold a name: ask about tonight's birthday. */
   onBirthday: (dancer: Dancer) => void;
+  /** No saved group tonight: everyone is tonight's, and saving is offered at the end (D-074). */
+  unsaved?: boolean;
 };
 
 /**
@@ -67,11 +69,14 @@ export function CheckIn({
   projection,
   advice,
   onBirthday,
+  unsaved = false,
 }: Props) {
   const [draftName, setDraftName] = useState('');
   const [draftRole, setDraftRole] = useState<Role>('leader');
   const [draftDivisions, setDraftDivisions] = useState<Partial<Record<Side, Division>>>({});
-  const [addAs, setAddAs] = useState<AddAs>(roster.regulars.length === 0 ? 'regulars' : 'guest');
+  const [addAs, setAddAs] = useState<AddAs>(
+    !unsaved && roster.regulars.length === 0 ? 'regulars' : 'guest',
+  );
   const [error, setError] = useState<string | null>(null);
   const [poolMatch, setPoolMatch] = useState<Dancer | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -272,6 +277,7 @@ export function CheckIn({
           </div>
         )}
 
+        {!unsaved && (
         <fieldset className="roles">
           <legend className="add__label">Save to</legend>
           {(['guest', 'regulars', 'pool'] as const).map((value) => (
@@ -286,6 +292,7 @@ export function CheckIn({
             </button>
           ))}
         </fieldset>
+        )}
 
         {error && (
           <p className="add__error" id="name-error" role="alert">
@@ -299,7 +306,7 @@ export function CheckIn({
         )}
 
         <button className="add__submit" type="submit">
-          {addAs === 'guest' ? 'Add for tonight' : `Add to ${ADD_AS_LABEL[addAs].toLowerCase()}`}
+          {unsaved ? 'Add' : addAs === 'guest' ? 'Add for tonight' : `Add to ${ADD_AS_LABEL[addAs].toLowerCase()}`}
         </button>
       </form>
 
@@ -328,6 +335,21 @@ export function CheckIn({
         )}
       </section>
 
+      {unsaved ? (
+        <section className="list" aria-labelledby="guests-title">
+          <h2 className="list__title" id="guests-title">
+            Tonight <span className="list__count">{tonight.guests.length || ''}</span>
+          </h2>
+          {tonight.guests.length === 0 ? (
+            <p className="list__empty">
+              Add everyone who is here. At the end of the night you can save them as a group.
+            </p>
+          ) : (
+            <ul className="list__items">{tonight.guests.map((d) => row(d, 'guest'))}</ul>
+          )}
+        </section>
+      ) : (
+      <>
       <section className="list" aria-labelledby="regulars-title">
         <h2 className="list__title" id="regulars-title">
           Regulars{' '}
@@ -372,6 +394,8 @@ export function CheckIn({
           <ul className="list__items">{tonight.guests.map((d) => row(d, 'guest'))}</ul>
         </section>
       )}
+      </>
+      )}
 
       {removing && (
         <ConfirmDialog
@@ -394,7 +418,7 @@ export function CheckIn({
   );
 }
 
-type EditRowProps = {
+export type EditRowProps = {
   dancer: Dancer;
   section: Section | 'guest';
   check: (name: string) => { ok: true; name: string } | { ok: false; reason: string };
@@ -405,7 +429,7 @@ type EditRowProps = {
 };
 
 /** One dancer opened up: fix the name, move between sections, or take them off. */
-function EditRow({ dancer, section, check, onRename, onMove, onRemove, onClose }: EditRowProps) {
+export function EditRow({ dancer, section, check, onRename, onMove, onRemove, onClose }: EditRowProps) {
   const [draft, setDraft] = useState(dancer.name);
   const [error, setError] = useState<string | null>(null);
 

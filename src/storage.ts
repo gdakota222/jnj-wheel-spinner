@@ -8,6 +8,7 @@
 import type { Dancer, Role } from './domain/roster';
 import type { SessionState } from './domain/session';
 import type { PracticeState } from './domain/practice';
+import { isIsoDate, type NightLog } from './domain/history';
 import { DEFAULT_DIVISION_SETTINGS, type DivisionSettings } from './domain/divisions';
 import {
   forRoster,
@@ -384,6 +385,8 @@ const ROSTERS_SCHEMA = 1;
 const TONIGHT_KEY = 'jnj:v1:tonight';
 const REVIEW_KEY = 'jnj:v1:night-review';
 const ACTIVE_ROSTER_KEY = 'jnj:v1:active-roster';
+const HISTORY_KEY = 'jnj:v1:history';
+const HISTORY_SCHEMA = 1;
 
 /** The name the 1.0 list is given when it becomes a roster. Renamable. */
 export const CARRIED_OVER_NAME = 'My roster';
@@ -457,8 +460,11 @@ export function saveRosters(rosters: readonly SavedRoster[]): boolean {
   }
 }
 
-/** Tonight's check-in, plus the working list once the night has started. */
-export type StoredTonight = Tonight & { dancers: Dancer[] | null };
+/**
+ * Tonight's check-in, plus the working list once the night has started. A night
+ * run without a group carries its stand-in roster, so its settings survive too.
+ */
+export type StoredTonight = Tonight & { dancers: Dancer[] | null; unsaved?: SavedRoster };
 
 export function loadTonight(): StoredTonight | null {
   try {
@@ -475,6 +481,7 @@ export function loadTonight(): StoredTonight | null {
         ? t.birthdays.filter((x): x is string => typeof x === 'string')
         : [],
       dancers: Array.isArray(t.dancers) ? t.dancers.filter(isDancer) : null,
+      ...(isRoster(t.unsaved) ? { unsaved: cleanRoster(t.unsaved) } : {}),
     };
   } catch {
     return null;
@@ -496,9 +503,11 @@ export function loadReview(): NightReview | null {
     const raw = localStorage.getItem(REVIEW_KEY);
     if (!raw) return null;
     const r = JSON.parse(raw) as NightReview | null;
-    if (!r || typeof r.rosterId !== 'string' || !Array.isArray(r.items)) return null;
+    if (!r || (typeof r.rosterId !== 'string' && r.rosterId !== null) || !Array.isArray(r.items))
+      return null;
     const items = r.items.filter((i) => isDancer(i?.dancer));
-    return items.length ? { ...r, items } : null;
+    const night = r.night && Array.isArray(r.night.pairs) ? r.night : null;
+    return items.length || night?.pairs.length ? { ...r, items, night } : null;
   } catch {
     return null;
   }
@@ -528,5 +537,47 @@ export function saveActiveRosterId(id: string | null): void {
     else localStorage.removeItem(ACTIVE_ROSTER_KEY);
   } catch {
     // Nothing to do.
+  }
+}
+
+function isNight(value: unknown): value is NightLog {
+  if (typeof value !== 'object' || value === null) return false;
+  const n = value as Record<string, unknown>;
+  return (
+    typeof n.id === 'string' &&
+    typeof n.groupName === 'string' &&
+    isIsoDate(n.date) &&
+    Array.isArray(n.pairs)
+  );
+}
+
+/** Past nights, oldest first as saved. Unreadable data is kept aside, never overwritten. */
+export function loadHistory(): NightLog[] {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+    if (parsed && parsed.schema === HISTORY_SCHEMA && Array.isArray(parsed.nights)) {
+      return parsed.nights.filter(isNight).map((n) => ({
+        ...n,
+        groupId: typeof n.groupId === 'string' ? n.groupId : null,
+        mode: n.mode === 'list' ? 'list' : 'wheel',
+        danced: Array.isArray(n.danced) ? n.danced : [],
+        satOut: Array.isArray(n.satOut) ? n.satOut : [],
+      }));
+    }
+    localStorage.setItem(`${HISTORY_KEY}:unreadable`, raw);
+    return [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveHistory(nights: readonly NightLog[]): boolean {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify({ schema: HISTORY_SCHEMA, nights }));
+    return true;
+  } catch {
+    return false;
   }
 }

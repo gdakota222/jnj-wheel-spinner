@@ -31,7 +31,7 @@ const TABS: { id: string; label: string; items: Item[] }[] = [
     items: [
       {
         name: 'Groups',
-        what: 'One saved roster per group, each with Regulars and a Pool. Start a Session asks which group first.',
+        what: 'One saved roster per group, each with Regulars and a Pool. Pick one on the Group tab at setup, or run with no group. Manage them in Rosters.',
       },
       {
         name: 'Who’s here',
@@ -39,7 +39,7 @@ const TABS: { id: string; label: string; items: Item[] }[] = [
       },
       {
         name: 'End of the night',
-        what: 'The app asks where pool dancers who came and new guests belong. Nobody joins a group until you say so.',
+        what: 'Save tonight’s pairings under a date, sort pool dancers and guests, or save a night with no group as a new group. Nobody joins a group until you say so.',
       },
       {
         name: 'Roles',

@@ -3,17 +3,27 @@ import { AboutScreen } from './screens/AboutScreen';
 import { HowItWorksScreen } from './screens/HowItWorksScreen';
 import { PracticeScreen } from './screens/PracticeScreen';
 import { PromptBankScreen } from './screens/PromptBankScreen';
-import { GroupsScreen } from './screens/GroupsScreen';
-import { ReviewScreen } from './screens/ReviewScreen';
+import { RostersScreen } from './screens/RostersScreen';
+import { ReviewScreen, type ReviewOutcome } from './screens/ReviewScreen';
 import { RosterScreen } from './screens/RosterScreen';
 import { SessionScreen } from './screens/SessionScreen';
 import { TitleScreen } from './screens/TitleScreen';
 import type { Dancer } from './domain/roster';
 import { DEFAULT_DIVISION_SETTINGS, type DivisionSettings } from './domain/divisions';
 import {
+  pairsFromPractice,
+  pairsFromSession,
+  type NightLog,
+} from './domain/history';
+import {
+  UNSAVED_ID,
   applyReview,
   buildReview,
+  buildUnsavedReview,
+  makeId,
   makeRoster,
+  unsavedRoster,
+  type NightDraft,
   reconcileTonight,
   startTonight,
   syncBack,
@@ -50,6 +60,10 @@ import {
   saveTonight,
   loadReview,
   saveReview,
+  loadHistory,
+  saveHistory,
+  loadActiveRosterId,
+  saveActiveRosterId,
   type StoredTonight,
   hasSeenAbout,
   markAboutSeen,
@@ -67,7 +81,7 @@ import './styles/app.css';
 
 type Screen =
   | 'title'
-  | 'groups'
+  | 'rosters'
   | 'roster'
   | 'review'
   | 'session'
@@ -169,7 +183,17 @@ export default function App() {
     return rest;
   });
   const [review, setReview] = useState<NightReview | null>(pendingReview);
-  const activeRoster = rosters.find((r) => r.id === tonight?.rosterId) ?? null;
+  /** The stand-in for a night run with no saved group (D-074). */
+  const [unsaved, setUnsaved] = useState<SavedRoster>(
+    () => initialTonight?.unsaved ?? unsavedRoster(),
+  );
+  const [nights, setNights] = useState<NightLog[]>(() => loadHistory());
+  /** Setup opens on the Group tab when Start a Session is pressed. */
+  const [startOnGroup, setStartOnGroup] = useState(false);
+  const activeRoster =
+    tonight?.rosterId === UNSAVED_ID
+      ? unsaved
+      : (rosters.find((r) => r.id === tonight?.rosterId) ?? null);
   /** Matching by division is remembered per group now (D-071), and loaded when one is picked. */
   const [divisionSettings, setDivisionSettings] = useState<DivisionSettings>(
     () => activeRoster?.settings.divisions ?? DEFAULT_DIVISION_SETTINGS,
@@ -226,10 +250,18 @@ export default function App() {
   const nightRunning = session !== null || practice !== null;
   useEffect(() => {
     const stored: StoredTonight | null = tonight
-      ? { ...tonight, dancers: nightRunning ? dancers : null }
+      ? {
+          ...tonight,
+          dancers: nightRunning ? dancers : null,
+          ...(tonight.rosterId === UNSAVED_ID ? { unsaved } : {}),
+        }
       : null;
     saveTonight(stored);
-  }, [tonight, dancers, nightRunning]);
+  }, [tonight, dancers, nightRunning, unsaved]);
+
+  useEffect(() => {
+    if (!saveHistory(nights)) setStorageBroken(true);
+  }, [nights]);
 
   useEffect(() => {
     saveReview(review);
@@ -415,18 +447,50 @@ export default function App() {
   }
 
   function updateRoster(next: SavedRoster) {
+    if (next.id === UNSAVED_ID) {
+      setUnsaved(next);
+      return;
+    }
     setRosters((all) => all.map((r) => (r.id === next.id ? next : r)));
   }
 
-  /** Pick tonight's group. A check-in already under way for it is picked back up. */
-  function pickGroup(id: string) {
-    const roster = rosters.find((r) => r.id === id);
+  /**
+   * Pick tonight's group, or null for a night with no group. A check-in already
+   * under way for it is picked back up.
+   */
+  function pickGroup(id: string | null) {
+    const roster = id === null ? unsaved : rosters.find((r) => r.id === id);
     if (!roster) return;
     setTonight((current) =>
-      current && current.rosterId === id ? reconcileTonight(roster, current) : startTonight(roster),
+      current && current.rosterId === roster.id
+        ? reconcileTonight(roster, current)
+        : startTonight(roster),
     );
     setDivisionSettings(roster.settings.divisions ?? DEFAULT_DIVISION_SETTINGS);
+    if (id) saveActiveRosterId(id);
+    setStartOnGroup(false);
     setScreen('roster');
+  }
+
+  /**
+   * Start a Session. With no saved groups there is nothing to choose, so setup
+   * opens straight on a night with no group (D-074). Otherwise it opens on the
+   * Group tab, with the group used last already chosen.
+   */
+  function beginSetup() {
+    const current = tonight && (tonight.rosterId === UNSAVED_ID || rosters.some((r) => r.id === tonight.rosterId));
+    if (rosters.length === 0) {
+      pickGroup(null);
+      return;
+    }
+    if (!current) {
+      const last = loadActiveRosterId();
+      pickGroup(rosters.some((r) => r.id === last) ? last : rosters[0].id);
+    } else if (activeRoster) {
+      setDivisionSettings(activeRoster.settings.divisions ?? DEFAULT_DIVISION_SETTINGS);
+      setScreen('roster');
+    }
+    setStartOnGroup(true);
   }
 
   function startSession(choice: StartChoice, remember: RosterSettings) {
@@ -471,18 +535,40 @@ export default function App() {
   function endNight() {
     const roster = activeRoster;
     const finalDancers = dancers;
+    const pairs = session ? pairsFromSession(session) : practice ? pairsFromPractice(practice) : [];
+    const here = new Set(tonight?.here ?? []);
+    const night: NightDraft | null = pairs.length
+      ? {
+          mode: practice ? 'list' : 'wheel',
+          pairs,
+          danced: finalDancers.map((d) => d.name),
+          satOut: (roster?.regulars ?? []).filter((d) => !here.has(d.id)).map((d) => d.name),
+        }
+      : null;
     setWasResumed(false);
     setState((current) => ({ ...current, session: null, practice: null, dancers: [], past: [] }));
     clearSession();
     clearPractice();
     setTonight(null);
     if (!roster) {
-      setScreen('groups');
+      setScreen('title');
+      return;
+    }
+    if (roster.id === UNSAVED_ID) {
+      const questions = buildUnsavedReview(tonight, finalDancers, night);
+      if (questions) {
+        setReview(questions);
+        setScreen('review');
+        return;
+      }
+      setTonight(startTonight(roster));
+      setStartOnGroup(false);
+      setScreen('roster');
       return;
     }
     const synced = syncBack(roster, finalDancers);
     updateRoster(synced);
-    const questions = buildReview(synced, tonight, finalDancers);
+    const questions = buildReview(synced, tonight, finalDancers, night);
     if (questions) {
       setReview(questions);
       setScreen('review');
@@ -492,17 +578,38 @@ export default function App() {
     setScreen('roster');
   }
 
-  function finishReview(answered: NightReview) {
-    const roster = rosters.find((r) => r.id === answered.rosterId);
+  /** Apply the end-of-night answers, keep a new group if asked, and save the night. */
+  function finishReview({ answered, newGroupName, saveNightOn }: ReviewOutcome) {
     setReview(null);
-    if (!roster) {
-      setScreen('groups');
-      return;
+    let next: SavedRoster | null = null;
+    if (answered.rosterId === null) {
+      if (newGroupName) {
+        next = applyReview(makeRoster(newGroupName, [], unsaved.settings), answered);
+        const made = next;
+        setRosters((all) => [...all, made]);
+        saveActiveRosterId(made.id);
+      }
+    } else {
+      const roster = rosters.find((r) => r.id === answered.rosterId);
+      if (roster) {
+        next = applyReview(roster, answered);
+        updateRoster(next);
+      }
     }
-    const next = applyReview(roster, answered);
-    updateRoster(next);
-    setTonight(startTonight(next));
-    setDivisionSettings(next.settings.divisions ?? DEFAULT_DIVISION_SETTINGS);
+    if (saveNightOn && answered.night) {
+      const log: NightLog = {
+        id: makeId(),
+        groupId: next?.id ?? null,
+        groupName: next?.name ?? (answered.rosterName || 'No group'),
+        date: saveNightOn,
+        ...answered.night,
+      };
+      setNights((all) => [...all, log]);
+    }
+    const after = next ?? unsaved;
+    setTonight(startTonight(after));
+    setDivisionSettings(after.settings.divisions ?? DEFAULT_DIVISION_SETTINGS);
+    setStartOnGroup(false);
     setScreen('roster');
   }
 
@@ -592,29 +699,22 @@ export default function App() {
       />
     );
   } else if (screen === 'review' && review) {
-    view = <ReviewScreen review={review} onDone={finishReview} />;
-  } else if (screen === 'groups' || (screen === 'roster' && (!activeRoster || !tonight))) {
+    view = <ReviewScreen review={review} rosters={rosters} onDone={finishReview} />;
+  } else if (screen === 'rosters') {
     view = (
-      <GroupsScreen
+      <RostersScreen
         rosters={rosters}
-        inProgressId={
-          // Only a check-in that would lose something if another group were picked.
-          tonight && (tonight.guests.length > 0 || tonight.birthdays.length > 0)
-            ? tonight.rosterId
-            : null
-        }
-        onPick={pickGroup}
+        nights={nights}
         onCreate={(name) => {
           const made = makeRoster(name);
           setRosters((all) => [...all, made]);
         }}
-        onRename={(id, name) =>
-          setRosters((all) => all.map((r) => (r.id === id ? { ...r, name } : r)))
-        }
+        onChange={updateRoster}
         onDelete={(id) => {
           setRosters((all) => all.filter((r) => r.id !== id));
           if (tonight?.rosterId === id) setTonight(null);
         }}
+        onDeleteNight={(id) => setNights((all) => all.filter((n) => n.id !== id))}
         onBack={() => setScreen('title')}
       />
     );
@@ -623,12 +723,15 @@ export default function App() {
       <RosterScreen
         key={activeRoster.id}
         roster={activeRoster}
+        groups={rosters}
+        onPickGroup={pickGroup}
+        startOnGroup={startOnGroup}
         tonight={tonight}
         onChange={(roster, next) => {
           updateRoster(roster);
           setTonight(next);
         }}
-        onBack={() => setScreen('groups')}
+        onBack={() => setScreen('title')}
         onStartSession={startSession}
         divisionSettings={divisionSettings}
         onDivisionSettingsChange={(next) => {
@@ -651,7 +754,8 @@ export default function App() {
         groupCount={rosters.length}
         promptsInPlay={deckInPlay.length}
         promptsTotal={activeDeck.prompts.length}
-        onStartSession={() => setScreen('groups')}
+        onStartSession={beginSetup}
+        onOpenRosters={() => setScreen('rosters')}
         onOpenBank={() => {
           setBankReturn('title');
           setScreen('bank');

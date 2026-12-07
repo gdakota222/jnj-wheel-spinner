@@ -6,6 +6,7 @@ const VERSION = __APP_VERSION__;
 type Props = {
   onStartSession: () => void;
   onOpenBank: () => void;
+  onOpenRosters: () => void;
   onOpenHow: () => void;
   onOpenAbout: () => void;
   /** How many saved groups this device holds. */
@@ -20,7 +21,7 @@ type Props = {
  * It used to scroll by about two hundred pixels on a phone — three greyed-out
  * "arrives later" buttons below the fold — and the owner asked for no scrolling
  * anywhere it is not needed. Starting a session stays the one big button; the
- * three places you visit now and then share a row; and what is coming later is
+ * four places you visit now and then share a grid; and what is coming later is
  * said in one line rather than as three dead buttons. The wheel mark takes
  * whatever height is left, so it is generous on a tablet and simply smaller on
  * a small phone, instead of pushing everything else down.
@@ -28,6 +29,7 @@ type Props = {
 export function TitleScreen({
   onStartSession,
   onOpenBank,
+  onOpenRosters,
   onOpenHow,
   onOpenAbout,
   groupCount,
@@ -57,12 +59,18 @@ export function TitleScreen({
           <span className="menu__label">Start a Session</span>
           <span className="menu__note">
             {groupCount === 0
-              ? 'Name your first group'
-              : `${groupCount} saved ${groupCount === 1 ? 'group' : 'groups'}`}
+              ? 'Add who is here and go'
+              : `Pick from ${groupCount} saved ${groupCount === 1 ? 'group' : 'groups'}`}
           </span>
         </button>
 
         <div className="tiles">
+          <button className="tile" type="button" onClick={onOpenRosters}>
+            <span className="tile__label">Rosters</span>
+            <span className="tile__note">
+              {groupCount === 0 ? 'Groups and past nights' : `${groupCount} ${groupCount === 1 ? 'group' : 'groups'}`}
+            </span>
+          </button>
           <button className="tile" type="button" onClick={onOpenBank}>
             <span className="tile__label">Prompt Bank</span>
             <span className="tile__note">
@@ -85,7 +93,7 @@ export function TitleScreen({
       {/* What is not here yet, said plainly — principle 1 — in one line rather
           than three buttons that cannot be pressed. */}
       <p className="coming">
-        Coming: roster sharing and Options in v1.1 · Share Bundles in v1.4
+        Coming: roster sharing and Options · Share Bundles in v1.4
       </p>
 
       <footer className="shell__foot">

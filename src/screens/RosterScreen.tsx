@@ -11,6 +11,7 @@ import {
 } from '../domain/divisions';
 import { adviseOnSize, buildPools, projectPools, type Dancer } from '../domain/roster';
 import {
+  UNSAVED_ID,
   tonightsDancers,
   type RosterSettings,
   type SavedRoster,
@@ -20,6 +21,12 @@ import type { SpinOrder } from '../domain/session';
 
 type Props = {
   roster: SavedRoster;
+  /** Every saved group. With none, there is no Group step (D-074). */
+  groups: SavedRoster[];
+  /** Choose tonight's group, or null for a night with no group. */
+  onPickGroup: (id: string | null) => void;
+  /** Open on the Group step, as a fresh Start a Session does. */
+  startOnGroup: boolean;
   tonight: Tonight;
   /** One update for both, because adding a regular changes the roster and tonight together. */
   onChange: (roster: SavedRoster, tonight: Tonight) => void;
@@ -64,16 +71,20 @@ type Mode = 'wheel' | 'list';
  * names go in rather than discovered after. Once a group has run a night its
  * answers are remembered, and setup opens on the check-in instead.
  */
-const STEPS = [
+const ALL_STEPS = [
+  { id: 'group', label: 'Group' },
   { id: 'running', label: 'How it runs' },
   { id: 'dancers', label: 'Who’s here' },
   { id: 'start', label: 'Start' },
 ] as const;
 
-type StepId = (typeof STEPS)[number]['id'];
+type StepId = (typeof ALL_STEPS)[number]['id'];
 
 export function RosterScreen({
   roster,
+  groups,
+  onPickGroup,
+  startOnGroup,
   tonight,
   onChange,
   onBack,
@@ -87,15 +98,20 @@ export function RosterScreen({
   onEditBundles,
 }: Props) {
   const remembered = roster.settings;
+  const unsaved = roster.id === UNSAVED_ID;
+  /** Group comes first, as a tab like the others, and only once a group exists (D-074). */
+  const STEPS = groups.length > 0 ? ALL_STEPS : ALL_STEPS.slice(1);
+  const autoStep: StepId =
+    remembered.mode === 'list' || (remembered.mode === 'wheel' && remembered.promptsEnabled !== undefined)
+      ? 'dancers'
+      : 'running';
   const [mode, setMode] = useState<Mode | null>(remembered.mode ?? null);
   const [orderChoice, setOrderChoice] = useState<OrderChoice>(remembered.order ?? 'leaders');
   const [promptsEnabled, setPromptsEnabled] = useState<boolean | null>(
     remembered.mode === 'wheel' ? (remembered.promptsEnabled ?? null) : null,
   );
   const [step, setStep] = useState<StepId>(
-    remembered.mode === 'list' || (remembered.mode === 'wheel' && remembered.promptsEnabled !== undefined)
-      ? 'dancers'
-      : 'running',
+    startOnGroup && groups.length > 0 ? 'group' : autoStep,
   );
   const [birthdayCandidate, setBirthdayCandidate] = useState<Dancer | null>(null);
   const runningRef = useRef<HTMLDivElement>(null);
@@ -194,6 +210,7 @@ export function RosterScreen({
   const nextStep = STEPS[stepIndex + 1];
 
   const stepDone: Record<StepId, boolean> = {
+    group: true,
     dancers: dancersReady,
     running: runningReady,
     start: dancersReady && runningReady,
@@ -222,9 +239,9 @@ export function RosterScreen({
           type="button"
           onClick={() => (stepIndex === 0 ? onBack() : setStep(STEPS[stepIndex - 1].id))}
         >
-          {stepIndex === 0 ? '← Groups' : `← ${STEPS[stepIndex - 1].label}`}
+          {stepIndex === 0 ? '← Title screen' : `← ${STEPS[stepIndex - 1].label}`}
         </button>
-        <h1 className="screen-title">{roster.name}</h1>
+        <h1 className="screen-title">{unsaved ? 'Tonight' : roster.name}</h1>
       </header>
 
       {/* Where you are, what is left, and a way straight to any of it. */}
@@ -249,6 +266,41 @@ export function RosterScreen({
         ))}
       </nav>
 
+      {step === 'group' && (
+        <div className="panel panel__scroll">
+          <ul className="list__items groups">
+            {groups.map((g) => (
+              <li key={g.id}>
+                <button
+                  className="menu__item groups__pick"
+                  type="button"
+                  aria-pressed={g.id === roster.id}
+                  onClick={() => (g.id === roster.id ? setStep(autoStep) : onPickGroup(g.id))}
+                >
+                  <span className="menu__label">{g.name}</span>
+                  <span className="menu__note">
+                    {g.regulars.length} {g.regulars.length === 1 ? 'regular' : 'regulars'} ·{' '}
+                    {g.pool.length} in the pool
+                  </span>
+                </button>
+              </li>
+            ))}
+            <li>
+              <button
+                className="menu__item groups__pick"
+                type="button"
+                aria-pressed={unsaved}
+                onClick={() => (unsaved ? setStep(autoStep) : onPickGroup(null))}
+              >
+                <span className="menu__label">No group, just tonight</span>
+                <span className="menu__note">Save it as a group at the end, if you like</span>
+              </button>
+            </li>
+          </ul>
+          <p className="list__empty">Add, rename or delete groups in Rosters on the title screen.</p>
+        </div>
+      )}
+
       {step === 'dancers' && (
         <div className="panel panel__scroll">
           {/* This step scrolls as one. Pinning the form as well was tried and
@@ -263,6 +315,7 @@ export function RosterScreen({
             projection={projection}
             advice={advice}
             onBirthday={setBirthdayCandidate}
+            unsaved={unsaved}
           />
         </div>
       )}
@@ -487,6 +540,14 @@ export function RosterScreen({
           <section className="card">
             <h2 className="card__title">Ready to run</h2>
             <dl className="summary">
+              {groups.length > 0 && (
+                <SummaryRow
+                  term="Group"
+                  detail={unsaved ? 'No group, just tonight' : roster.name}
+                  ok
+                  onFix={() => setStep('group')}
+                />
+              )}
               <SummaryRow
                 term="Dancers"
                 detail={
@@ -632,7 +693,11 @@ export function RosterScreen({
           <button className="next__button" type="button" onClick={() => setStep(nextStep.id)}>
             <span className="menu__label">Next: {nextStep.label}</span>
             <span className="menu__note">
-              {step === 'running'
+              {step === 'group'
+                ? unsaved
+                  ? 'No group tonight'
+                  : `${roster.name}${remembered.mode ? ', run as last time' : ''}`
+                : step === 'running'
                 ? divisionsOn
                   ? 'Add who is dancing tonight, with their divisions'
                   : 'Add who is dancing tonight'

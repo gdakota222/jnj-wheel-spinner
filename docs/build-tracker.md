@@ -67,7 +67,7 @@ code drop — something that can be opened on the tablet and looked at.
 | **0.16.0** | Divisions on the wheel | The second spin shows only partners in the same division, labelled as such; re-spin aims at the right pool | ✅ Shipped 2026-10-24 |
 | **0.16.1–0.16.4** | Support and setup polish | Ko-fi, Venmo and QR codes on About; the owner's avatar; setup asks How it runs first and scrolls itself to the next question | ✅ Shipped 2026-10-24 |
 | **1.0.0** | **Live** | Both event blockers closed and the app run by someone other than its author | ✅ **Declared 2026-10-24** — bar met in rehearsal Round 4; same code as 0.16.4 (D-067) |
-| **1.1.0** | Saved rosters | Groups with Regulars and a Pool, the 1.0 list carried over as *My roster*, the nightly check-in, remembered How it runs, the end-of-night question | 🔨 Built 2026-12-06 — not pushed; waiting on the owner's review (D-071) |
+| **1.1.0** | Saved rosters | Groups with Regulars and a Pool, the 1.0 list carried over as *My roster*, the nightly check-in, remembered How it runs, the end-of-night question; revised for the owner's notes: Rosters tile, Group tab, nights saved by date (D-074) | 🔨 Built 2026-12-06 — not pushed; waiting on the owner's review (D-071) |
 | **1.1.1** | Share a roster | Share Roster shows a QR code; a copy-and-paste code to send and receive | Planned (D-072) — needs D-073's answers |
 | **1.1.2** | Receive by camera | Camera preview inside the app; Chrome's built-in reader, a small bundled decoder for iPhone | Planned (D-072) — needs a real phone and an iPhone |
 
@@ -96,6 +96,27 @@ backlog, worked through in order of what actually broke the night.
 ---
 
 ## Build log
+
+### 2026-12-06 — 1.1.0 revised: the owner's first notes (built, not pushed)
+
+The owner tried 1.1.0 in the browser and asked for four things (D-074):
+
+- **Rosters on the title screen**, a bank like the Prompt Bank. Two tabs: *Groups* (create, open,
+  rename, hold to delete; inside a group, add someone to Regulars or the Pool, change a role, rename,
+  move or take off) and *Past nights*. The title tiles are now two by two on a phone.
+- **No "Which group?" screen when there are no groups.** Start a Session goes straight to setup for a
+  night with no group; everyone added is tonight's. The separate screen is gone either way.
+- **Group is the first setup tab** once a group exists: *Group / How it runs / Who's here / Start*.
+  It opens on the group used last; a *No group, just tonight* choice is always there.
+- **The end of the night saves the night.** *Save tonight's pairings* (on by default) with a date
+  (today by default, editable) keeps the couples, who danced and which regulars sat out, under Past
+  nights. A night with no group offers *Save tonight as a group*: a name, and each person to
+  Regulars (sits in), Pool (comes now and then) or Don't save.
+- Verified at 375×812: no-group night on the Quick list, saved as *Wednesday practice* with one
+  dancer in the pool; Past nights shows the date and couples; the group view; a second night on the
+  saved group with a regular out and a pool dancer in, saved with that regular as sat out. No page
+  scroll. 191 tests pass (6 new for past nights and no-group nights).
+- `GroupsScreen.tsx` was renamed to `RostersScreen.tsx` (git mv), since its job changed.
 
 ### 2026-12-06 — 1.1.0: saved rosters (built, not pushed)
 
@@ -1839,6 +1860,15 @@ Carried over from the build chat, unanswered:
 3. **Real-device testing for the camera**: the Samsung tablet, and whose iPhone?
 4. **Receiving a group whose name is already on the device**: name the copy "Wednesday social (2)",
    and let *Replace* take the incoming settings too?
+
+### D-074 — The owner's notes on 1.1.0
+Adopted 2026-12-06 from his first try of 1.1.0. Rosters gets its own title tile and screen (groups
+and past nights). Choosing a group is a setup tab, shown only once a group exists; with none, setup
+runs a night with no group. The end of the night offers to save the pairings under a date and, for a
+night with no group, to save the crowd as a group with each person in or out. Past nights store
+names as they were on the night, not ids, so a record still reads right after a rename. Mine, not
+his, and open to change: the date defaults to today; a Quick list saves the couples ticked as danced,
+or the whole list if none were ticked; deleting a group keeps its past nights.
 
 ## Known issues and in-flight notes
 
