@@ -202,7 +202,7 @@ export function markWheelHintSeen(): void {
  */
 const TIP_PREFIX = 'jnj:v1:seen-tip:';
 
-export type TipId = 'spin-skip' | 'practice-list';
+export type TipId = 'spin-skip' | 'practice-list' | 'roster-terms';
 
 export function hasSeenTip(id: TipId): boolean {
   try {

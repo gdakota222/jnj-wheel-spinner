@@ -82,8 +82,8 @@ export function ReviewScreen({ review, rosters, onDone }: Props) {
   const summary = [
     unsaved
       ? keepGroup
-        ? `New group with ${saving} ${saving === 1 ? 'person' : 'people'}`
-        : 'No group saved'
+        ? `New roster with ${saving} ${saving === 1 ? 'person' : 'people'}`
+        : 'No roster saved'
       : saving === 0
         ? `${review.rosterName} stays as it was`
         : `${saving} ${saving === 1 ? 'change' : 'changes'} to ${review.rosterName}`,
@@ -142,16 +142,16 @@ export function ReviewScreen({ review, rosters, onDone }: Props) {
                 }}
               />
               <span className="toggle-row__text">
-                <span className="toggle-row__label">Save tonight as a group</span>
+                <span className="toggle-row__label">Save tonight as a roster</span>
                 <span className="toggle-row__note">
-                  Next time, pick it under Group and everyone is already there.
+                  Next time, pick it on the Roster tab and everyone is already there.
                 </span>
               </span>
             </label>
             {keepGroup && (
               <>
                 <label className="add__label" htmlFor="new-group-name">
-                  Group name
+                  Roster name
                 </label>
                 <input
                   id="new-group-name"
@@ -182,7 +182,7 @@ export function ReviewScreen({ review, rosters, onDone }: Props) {
             <p className="review__intro">
               {unsaved
                 ? 'Who sits in each week, and who comes now and then?'
-                : `Where does everyone from tonight belong in ${review.rosterName}? Nothing joins the group until you say so.`}
+                : `Where does everyone from tonight belong in ${review.rosterName}? Nothing joins the roster until you say so.`}
             </p>
             <ul className="list__items">
               {items.map((item) => (

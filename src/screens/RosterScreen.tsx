@@ -12,6 +12,7 @@ import {
 import { adviseOnSize, buildPools, projectPools, type Dancer } from '../domain/roster';
 import {
   UNSAVED_ID,
+  checkRosterName,
   tonightsDancers,
   type RosterSettings,
   type SavedRoster,
@@ -23,10 +24,12 @@ type Props = {
   roster: SavedRoster;
   /** Every saved group. With none, there is no Group step (D-074). */
   groups: SavedRoster[];
-  /** Choose tonight's group, or null for a night with no group. */
-  onPickGroup: (id: string | null) => void;
-  /** Open on the Group step, as a fresh Start a Session does. */
-  startOnGroup: boolean;
+  /** Choose tonight's roster, or null for a night with none; optionally open on a step. */
+  onPickGroup: (id: string | null, open?: StepId) => void;
+  /** The step to open on: Roster for a fresh Start a Session, Who's here after Edit. */
+  startOn: StepId | null;
+  /** Make a new roster from the Roster tab, and run tonight on it. */
+  onCreateRoster: (name: string) => void;
   tonight: Tonight;
   /** One update for both, because adding a regular changes the roster and tonight together. */
   onChange: (roster: SavedRoster, tonight: Tonight) => void;
@@ -72,19 +75,20 @@ type Mode = 'wheel' | 'list';
  * answers are remembered, and setup opens on the check-in instead.
  */
 const ALL_STEPS = [
-  { id: 'group', label: 'Group' },
+  { id: 'roster', label: 'Roster' },
   { id: 'running', label: 'How it runs' },
   { id: 'dancers', label: 'Who’s here' },
   { id: 'start', label: 'Start' },
 ] as const;
 
-type StepId = (typeof ALL_STEPS)[number]['id'];
+export type StepId = (typeof ALL_STEPS)[number]['id'];
 
 export function RosterScreen({
   roster,
   groups,
   onPickGroup,
-  startOnGroup,
+  startOn,
+  onCreateRoster,
   tonight,
   onChange,
   onBack,
@@ -111,8 +115,22 @@ export function RosterScreen({
     remembered.mode === 'wheel' ? (remembered.promptsEnabled ?? null) : null,
   );
   const [step, setStep] = useState<StepId>(
-    startOnGroup && groups.length > 0 ? 'group' : autoStep,
+    startOn === 'roster' && groups.length > 0 ? 'roster' : (startOn ?? autoStep),
   );
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newError, setNewError] = useState<string | null>(null);
+
+  function createRoster(event: React.FormEvent) {
+    event.preventDefault();
+    const result = checkRosterName(newName, groups);
+    if (!result.ok) {
+      setNewError(result.reason);
+      return;
+    }
+    onCreateRoster(result.name);
+  }
+
   const [birthdayCandidate, setBirthdayCandidate] = useState<Dancer | null>(null);
   const runningRef = useRef<HTMLDivElement>(null);
   /** The question to bring up next on How it runs. A fresh object per answer, so
@@ -210,7 +228,7 @@ export function RosterScreen({
   const nextStep = STEPS[stepIndex + 1];
 
   const stepDone: Record<StepId, boolean> = {
-    group: true,
+    roster: true,
     dancers: dancersReady,
     running: runningReady,
     start: dancersReady && runningReady,
@@ -266,11 +284,11 @@ export function RosterScreen({
         ))}
       </nav>
 
-      {step === 'group' && (
+      {step === 'roster' && (
         <div className="panel panel__scroll">
           <ul className="list__items groups">
             {groups.map((g) => (
-              <li key={g.id}>
+              <li key={g.id} className="groups__row">
                 <button
                   className="menu__item groups__pick"
                   type="button"
@@ -283,6 +301,14 @@ export function RosterScreen({
                     {g.pool.length} in the pool
                   </span>
                 </button>
+                {/* Straight to Who's here: who is sitting in and who is out tonight. */}
+                <button
+                  className="dancer__remove groups__edit"
+                  type="button"
+                  onClick={() => (g.id === roster.id ? setStep('dancers') : onPickGroup(g.id, 'dancers'))}
+                >
+                  Edit<span className="visually-hidden"> who is here from {g.name}</span>
+                </button>
               </li>
             ))}
             <li>
@@ -292,12 +318,51 @@ export function RosterScreen({
                 aria-pressed={unsaved}
                 onClick={() => (unsaved ? setStep(autoStep) : onPickGroup(null))}
               >
-                <span className="menu__label">No group, just tonight</span>
-                <span className="menu__note">Save it as a group at the end, if you like</span>
+                <span className="menu__label">No roster, just tonight</span>
+                <span className="menu__note">Save it as a roster at the end, if you like</span>
               </button>
             </li>
+            <li>
+              {creating ? (
+                <form className="add add--compact" onSubmit={createRoster} noValidate>
+                  <label className="add__label" htmlFor="new-roster-name">
+                    New roster
+                  </label>
+                  <div className="groups__new">
+                    <input
+                      id="new-roster-name"
+                      className="add__input"
+                      type="text"
+                      value={newName}
+                      placeholder="Wednesday practice"
+                      autoFocus
+                      autoComplete="off"
+                      autoCapitalize="words"
+                      onChange={(e) => {
+                        setNewName(e.target.value);
+                        if (newError) setNewError(null);
+                      }}
+                      aria-invalid={newError ? true : undefined}
+                    />
+                    <button className="add__submit groups__create" type="submit">
+                      Create
+                    </button>
+                  </div>
+                  {newError && (
+                    <p className="add__error" role="alert">
+                      {newError}
+                    </p>
+                  )}
+                </form>
+              ) : (
+                <button className="menu__item groups__pick groups__add" type="button" onClick={() => setCreating(true)}>
+                  <span className="menu__label">+ New roster</span>
+                  <span className="menu__note">Name it, then add who is here</span>
+                </button>
+              )}
+            </li>
           </ul>
-          <p className="list__empty">Add, rename or delete groups in Rosters on the title screen.</p>
+          <p className="list__empty">Rename, delete and past nights are in Rosters on the title screen.</p>
         </div>
       )}
 
@@ -542,10 +607,10 @@ export function RosterScreen({
             <dl className="summary">
               {groups.length > 0 && (
                 <SummaryRow
-                  term="Group"
-                  detail={unsaved ? 'No group, just tonight' : roster.name}
+                  term="Roster"
+                  detail={unsaved ? 'No roster, just tonight' : roster.name}
                   ok
-                  onFix={() => setStep('group')}
+                  onFix={() => setStep('roster')}
                 />
               )}
               <SummaryRow
@@ -693,9 +758,9 @@ export function RosterScreen({
           <button className="next__button" type="button" onClick={() => setStep(nextStep.id)}>
             <span className="menu__label">Next: {nextStep.label}</span>
             <span className="menu__note">
-              {step === 'group'
+              {step === 'roster'
                 ? unsaved
-                  ? 'No group tonight'
+                  ? 'No roster tonight'
                   : `${roster.name}${remembered.mode ? ', run as last time' : ''}`
                 : step === 'running'
                 ? divisionsOn

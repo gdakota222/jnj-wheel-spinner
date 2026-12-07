@@ -30,8 +30,8 @@ const TABS: { id: string; label: string; items: Item[] }[] = [
     label: 'Setting up',
     items: [
       {
-        name: 'Groups',
-        what: 'One saved roster per group, each with Regulars and a Pool. Pick one on the Group tab at setup, or run with no group. Manage them in Rosters.',
+        name: 'Rosters',
+        what: 'Each saved roster has Regulars and a Pool. Pick one on the Roster tab at setup, make a new one there, or run with no roster. Rename, delete and past nights live in Rosters on the title screen.',
       },
       {
         name: 'Who’s here',
@@ -39,7 +39,7 @@ const TABS: { id: string; label: string; items: Item[] }[] = [
       },
       {
         name: 'End of the night',
-        what: 'Save tonight’s pairings under a date, sort pool dancers and guests, or save a night with no group as a new group. Nobody joins a group until you say so.',
+        what: 'Save tonight’s pairings under a date, sort pool dancers and guests, or save a night with no roster as a new one. Nobody joins a roster until you say so.',
       },
       {
         name: 'Roles',
@@ -48,11 +48,11 @@ const TABS: { id: string; label: string; items: Item[] }[] = [
       { name: 'Rename', what: 'Fix a typo with Rename beside any name.' },
       {
         name: 'Birthday dancer 🎉',
-        what: 'Press and hold a name. When they are drawn, everything stops for a birthday jam. Tonight only: never saved to the group.',
+        what: 'Press and hold a name. When they are drawn, everything stops for a birthday jam. Tonight only: never saved to the roster.',
       },
       {
         name: 'Wheel or Quick list',
-        what: 'Asked on a group’s first night, then remembered for that group. Change it at setup any time.',
+        what: 'Asked on a roster’s first night, then remembered for that roster. Change it at setup any time.',
       },
       {
         name: 'Who goes first',

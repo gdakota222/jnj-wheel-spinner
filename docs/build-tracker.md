@@ -97,6 +97,28 @@ backlog, worked through in order of what actually broke the night.
 
 ## Build log
 
+### 2026-12-06 — 1.1.0 revised again: one word, Roster, and the words explained (built, not pushed)
+
+The owner's second round of notes (D-075):
+
+- **"Roster" everywhere, never "group".** The setup tab is *Roster*; *No roster, just tonight*;
+  *Save tonight as a roster*; error messages, How it works and the title tiles all match. Saved data
+  keeps its old field names (`groupId`, `groupName`), so nothing already stored changes.
+- **The Roster tab can make a roster.** *+ New roster* at the bottom of the list: name it, and setup
+  moves on to How it runs for it. Renaming, deleting and past nights stay in Rosters.
+- **Edit beside each roster** on the Roster tab jumps straight to Who's here for that roster, to set
+  who is sitting in and who is out tonight.
+- **A pop-up explains the words.** *How a roster works* (Regulars, Pool, Tonight only, Past nights)
+  shows once, the first time Rosters or Who's here opens; *What do these mean?* brings it back. It is
+  one of the one-time tips, so *reset tips* brings it back too. Each list also has a one-line caption
+  under its heading, always shown, not only when empty.
+- **Language check across the app.** Besides group to roster: the Quick list screen said *Practice
+  list* and *End the practice*; it now says *Quick list* and *End the night*, matching setup and the
+  End of the night screen. The Prompt Bank's back button from setup says *Setup*.
+- Verified at 375×812: the four tabs, Edit to Who's here, a duplicate roster name refused,
+  + New roster (a test roster made and then deleted), the pop-up on first visit, captions, no page
+  scroll. 191 tests pass.
+
 ### 2026-12-06 — 1.1.0 revised: the owner's first notes (built, not pushed)
 
 The owner tried 1.1.0 in the browser and asked for four things (D-074):
@@ -1869,6 +1891,13 @@ night with no group, to save the crowd as a group with each person in or out. Pa
 names as they were on the night, not ids, so a record still reads right after a rename. Mine, not
 his, and open to change: the date defaults to today; a Quick list saves the couples ticked as danced,
 or the whole list if none were ticked; deleting a group keeps its past nights.
+
+### D-075 — One word, and the words explained
+Adopted 2026-12-06 from the owner's second notes. The app says *roster* for a saved list everywhere;
+*group* is gone from the screen. The Roster setup tab can create a roster and has Edit per roster,
+which opens Who's here. The roster words get a one-time pop-up and a caption under each list.
+Mine, open to change: Edit goes to Who's here (that is where in and out is set), not to a separate
+editor; Quick list wording now says *night* instead of *practice*.
 
 ## Known issues and in-flight notes
 

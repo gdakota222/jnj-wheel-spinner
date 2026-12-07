@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EditRow } from '../components/CheckIn';
 import { HoldButton } from '../components/HoldButton';
+import { ROSTER_TERMS, RosterTermsDialog } from '../components/RosterTerms';
+import { hasSeenTip, markTipSeen } from '../storage';
 import { ROLE_LABELS, makeDancer, type Dancer, type Role } from '../domain/roster';
 import {
   checkNewName,
@@ -55,6 +57,13 @@ export function RostersScreen({
   const [openNightId, setOpenNightId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
+  /** Explained once, the first time Rosters opens (D-075). */
+  const [terms, setTerms] = useState(() => !hasSeenTip('roster-terms'));
+  const closeTerms = () => {
+    markTipSeen('roster-terms');
+    setTerms(false);
+  };
+  const termsDialog = terms ? <RosterTermsDialog onClose={closeTerms} /> : null;
 
   const sorted = sortNights(nights);
   const openNight = nights.find((n) => n.id === openNightId) ?? null;
@@ -62,6 +71,8 @@ export function RostersScreen({
 
   if (openNight) {
     return (
+      <>
+      {termsDialog}
       <NightView
         night={openNight}
         backLabel={openGroup ? openGroup.name : 'Rosters'}
@@ -71,11 +82,14 @@ export function RostersScreen({
           setOpenNightId(null);
         }}
       />
+      </>
     );
   }
 
   if (openGroup) {
     return (
+      <>
+      {termsDialog}
       <GroupView
         roster={openGroup}
         rosters={rosters}
@@ -87,7 +101,9 @@ export function RostersScreen({
           setOpenGroupId(null);
         }}
         onBack={() => setOpenGroupId(null)}
+        onExplain={() => setTerms(true)}
       />
+      </>
     );
   }
 
@@ -115,7 +131,7 @@ export function RostersScreen({
       <div className="steps" role="tablist" aria-label="Rosters">
         {(
           [
-            ['groups', `Groups (${rosters.length})`],
+            ['groups', `Saved (${rosters.length})`],
             ['nights', `Past nights (${nights.length})`],
           ] as const
         ).map(([id, label]) => (
@@ -137,9 +153,9 @@ export function RostersScreen({
         {tab === 'groups' ? (
           rosters.length === 0 ? (
             <p className="list__empty groups__empty">
-              A group is one night&rsquo;s crowd, like &ldquo;Wednesday practice&rdquo;. Each keeps
+              A roster is one night&rsquo;s crowd, like &ldquo;Wednesday practice&rdquo;. Each keeps
               its own regulars, its own pool, and how it likes to run. Name one below, or run a
-              night and save it as a group at the end.
+              night and save it as a roster at the end.
             </p>
           ) : (
             <ul className="list__items groups">
@@ -172,12 +188,15 @@ export function RostersScreen({
         ) : (
           <NightList nights={sorted} onOpen={setOpenNightId} showGroup />
         )}
+        <button className="link-button terms__link" type="button" onClick={() => setTerms(true)}>
+          What do Regulars, Pool and Past nights mean?
+        </button>
       </div>
 
       {tab === 'groups' && (
         <form className="add add--compact next--pinned" onSubmit={create} noValidate>
           <label className="add__label" htmlFor="group-name">
-            New group
+            New roster
           </label>
           <div className="groups__new">
             <input
@@ -205,6 +224,7 @@ export function RostersScreen({
           )}
         </form>
       )}
+      {termsDialog}
     </div>
   );
 }
@@ -243,10 +263,20 @@ type GroupViewProps = {
   onOpenNight: (id: string) => void;
   onDelete: () => void;
   onBack: () => void;
+  onExplain: () => void;
 };
 
 /** One group, opened up: its people, its past nights, its name. */
-function GroupView({ roster, rosters, nights, onChange, onOpenNight, onDelete, onBack }: GroupViewProps) {
+function GroupView({
+  roster,
+  rosters,
+  nights,
+  onChange,
+  onOpenNight,
+  onDelete,
+  onBack,
+  onExplain,
+}: GroupViewProps) {
   const [renaming, setRenaming] = useState(false);
   const [renameDraft, setRenameDraft] = useState(roster.name);
   const [renameError, setRenameError] = useState<string | null>(null);
@@ -394,6 +424,9 @@ function GroupView({ roster, rosters, nights, onChange, onOpenNight, onDelete, o
             >
               Rename or delete
             </button>
+            <button className="dancer__remove" type="button" onClick={onExplain}>
+              What do these mean?
+            </button>
           </div>
         )}
 
@@ -403,12 +436,9 @@ function GroupView({ roster, rosters, nights, onChange, onOpenNight, onDelete, o
               {s === 'regulars' ? 'Regulars' : 'Pool'}{' '}
               <span className="list__count">{roster[s].length || ''}</span>
             </h2>
+            <p className="list__caption">{ROSTER_TERMS[s].short}</p>
             {roster[s].length === 0 ? (
-              <p className="list__empty">
-                {s === 'regulars'
-                  ? 'The people who usually come. Checked in by default each night.'
-                  : 'People who come now and then. Out unless ticked in.'}
-              </p>
+              <p className="list__empty">Nobody yet. Add someone below.</p>
             ) : (
               <ul className="list__items">{roster[s].map((d) => row(d, s))}</ul>
             )}
@@ -419,8 +449,9 @@ function GroupView({ roster, rosters, nights, onChange, onOpenNight, onDelete, o
           <h2 className="list__title" id="bank-nights">
             Past nights <span className="list__count">{nights.length || ''}</span>
           </h2>
+          <p className="list__caption">{ROSTER_TERMS.nights.short}</p>
           {nights.length === 0 ? (
-            <p className="list__empty">Save a night at the end of a session to see it here.</p>
+            <p className="list__empty">None saved yet.</p>
           ) : (
             <NightList nights={nights} onOpen={onOpenNight} showGroup={false} />
           )}

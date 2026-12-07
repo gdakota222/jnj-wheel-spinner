@@ -79,11 +79,11 @@ export function checkRosterName(
   exceptId?: string,
 ): RosterNameCheck {
   const name = raw.trim().replace(/\s+/g, ' ');
-  if (!name) return { ok: false, reason: 'Give the group a name.' };
+  if (!name) return { ok: false, reason: 'Give the roster a name.' };
   if (name.length > MAX_ROSTER_NAME)
     return { ok: false, reason: `Keep it under ${MAX_ROSTER_NAME} characters.` };
   const clash = rosters.find((r) => r.id !== exceptId && nameKey(r.name) === nameKey(name));
-  if (clash) return { ok: false, reason: `There is already a group called ${clash.name}.` };
+  if (clash) return { ok: false, reason: `There is already a roster called ${clash.name}.` };
   return { ok: true, name };
 }
 

@@ -3420,3 +3420,42 @@
 .groups > li > .groups__pick {
   width: 100%;
 }
+
+/* + New roster reads as an action, not a saved roster. */
+.groups__add {
+  background: transparent;
+  border-style: dashed;
+}
+
+/* ------------------------------------------- roster terms (D-075) */
+
+/* What a list is for, said under its heading every time, not only when empty. */
+.list__caption {
+  margin: 0 0 var(--gap-xs);
+  color: var(--text-dim);
+  font-size: var(--step--1);
+}
+
+.terms__link {
+  display: block;
+  margin: var(--gap-sm) 0;
+  font-size: var(--step--1);
+}
+
+.terms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  margin: 0 0 var(--gap);
+}
+
+.terms__name {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.terms__what {
+  margin: 2px 0 0;
+  color: var(--text-dim);
+  font-size: var(--step--1);
+}

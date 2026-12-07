@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import { ConfirmDialog } from './ConfirmDialog';
+import { ROSTER_TERMS, RosterTermsDialog } from './RosterTerms';
+import { hasSeenTip, markTipSeen } from '../storage';
 import { useLongPress } from '../hooks/useLongPress';
 import {
   DIVISIONS,
@@ -82,6 +84,12 @@ export function CheckIn({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Dancer | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  /** Explained once, the first time a roster's lists appear (D-075). */
+  const [terms, setTerms] = useState(() => !unsaved && !hasSeenTip('roster-terms'));
+  const closeTerms = () => {
+    markTipSeen('roster-terms');
+    setTerms(false);
+  };
 
   const here = new Set(tonight.here);
   const birthdays = new Set(tonight.birthdays);
@@ -342,7 +350,7 @@ export function CheckIn({
           </h2>
           {tonight.guests.length === 0 ? (
             <p className="list__empty">
-              Add everyone who is here. At the end of the night you can save them as a group.
+              Add everyone who is here. At the end of the night you can save them as a roster.
             </p>
           ) : (
             <ul className="list__items">{tonight.guests.map((d) => row(d, 'guest'))}</ul>
@@ -350,6 +358,9 @@ export function CheckIn({
         </section>
       ) : (
       <>
+      <button className="link-button terms__link" type="button" onClick={() => setTerms(true)}>
+        What do Regulars and Pool mean?
+      </button>
       <section className="list" aria-labelledby="regulars-title">
         <h2 className="list__title" id="regulars-title">
           Regulars{' '}
@@ -359,11 +370,9 @@ export function CheckIn({
               : `${regularsHere} of ${roster.regulars.length} here`}
           </span>
         </h2>
+        <p className="list__caption">{ROSTER_TERMS.regulars.short}</p>
         {roster.regulars.length === 0 ? (
-          <p className="list__empty">
-            The people who usually come. They start each night checked in — untick anyone who is
-            out.
-          </p>
+          <p className="list__empty">Nobody yet. Add someone above with Save to: Regulars.</p>
         ) : (
           <ul className="list__items">{roster.regulars.map((d) => row(d, 'regulars'))}</ul>
         )}
@@ -376,10 +385,9 @@ export function CheckIn({
             {roster.pool.length === 0 ? '' : `${poolHere} of ${roster.pool.length} here`}
           </span>
         </h2>
+        <p className="list__caption">{ROSTER_TERMS.pool.short}</p>
         {roster.pool.length === 0 ? (
-          <p className="list__empty">
-            People who come now and then. Kept on file, out unless you tick them in.
-          </p>
+          <p className="list__empty">Nobody yet.</p>
         ) : (
           <ul className="list__items">{roster.pool.map((d) => row(d, 'pool'))}</ul>
         )}
@@ -390,12 +398,14 @@ export function CheckIn({
           <h2 className="list__title" id="guests-title">
             Tonight only <span className="list__count">{tonight.guests.length}</span>
           </h2>
-          <p className="list__empty">At the end of the night you choose whether to save them.</p>
+          <p className="list__caption">{ROSTER_TERMS.guests.short}</p>
           <ul className="list__items">{tonight.guests.map((d) => row(d, 'guest'))}</ul>
         </section>
       )}
       </>
       )}
+
+      {terms && <RosterTermsDialog onClose={closeTerms} />}
 
       {removing && (
         <ConfirmDialog

@@ -60,7 +60,7 @@ export function TitleScreen({
           <span className="menu__note">
             {groupCount === 0
               ? 'Add who is here and go'
-              : `Pick from ${groupCount} saved ${groupCount === 1 ? 'group' : 'groups'}`}
+              : `Pick from ${groupCount} saved ${groupCount === 1 ? 'roster' : 'rosters'}`}
           </span>
         </button>
 
@@ -68,7 +68,7 @@ export function TitleScreen({
           <button className="tile" type="button" onClick={onOpenRosters}>
             <span className="tile__label">Rosters</span>
             <span className="tile__note">
-              {groupCount === 0 ? 'Groups and past nights' : `${groupCount} ${groupCount === 1 ? 'group' : 'groups'}`}
+              {groupCount === 0 ? 'None saved yet' : `${groupCount} saved`}
             </span>
           </button>
           <button className="tile" type="button" onClick={onOpenBank}>

@@ -102,10 +102,10 @@ export function PracticeScreen({
           type="button"
           onClick={() => (done > 0 && !allDanced ? setConfirmLeave(true) : onLeave())}
         >
-          ←<span className="visually-hidden"> End the practice and go back to the roster</span>
+          ←<span className="visually-hidden"> End the night</span>
         </button>
         <h1 className="toolbar__title">
-          Practice list · {allDanced ? `all ${total} danced` : `${done} of ${total} danced`}
+          Quick list · {allDanced ? `all ${total} danced` : `${done} of ${total} danced`}
         </h1>
         <button
           className="toolbar__button"
@@ -251,8 +251,8 @@ export function PracticeScreen({
       <div className="practice__actions">
         {allDanced ? (
           <button className="next__button" type="button" onClick={onLeave}>
-            <span className="menu__label">End the practice</span>
-            <span className="menu__note">Everyone has danced. Back to the roster.</span>
+            <span className="menu__label">End the night</span>
+            <span className="menu__note">Everyone has danced.</span>
           </button>
         ) : (
           <>
@@ -335,9 +335,9 @@ export function PracticeScreen({
 
       {confirmLeave && (
         <ConfirmDialog
-          title="End the practice?"
+          title="End the night?"
           body={`${done} of ${total} couples have danced. The list will be cleared; the roster stays.`}
-          confirmLabel="End practice"
+          confirmLabel="End the night"
           destructive
           onConfirm={onLeave}
           onCancel={() => setConfirmLeave(false)}
