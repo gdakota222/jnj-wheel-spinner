@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { EditRow } from '../components/CheckIn';
+import { DivisionPicker, EditRow } from '../components/CheckIn';
+import { divisionSides, type Division, type Side } from '../domain/divisions';
 import { HoldButton } from '../components/HoldButton';
 import { ROSTER_TERMS, RosterTermsDialog } from '../components/RosterTerms';
 import { hasSeenTip, markTipSeen } from '../storage';
@@ -30,6 +31,11 @@ type Props = {
 type Tab = 'groups' | 'nights';
 
 const ROLES: readonly Role[] = ['leader', 'follower', 'switch'];
+const SIDE_LABEL: Record<Side, string> = { leaders: 'Lead', followers: 'Follow' };
+
+/** A dancer's WSDC level for one side, as the Dancer stores it. */
+const divisionPatch = (side: Side, v: Division | undefined): Partial<Dancer> =>
+  side === 'leaders' ? { leadDivision: v } : { followDivision: v };
 
 /** Nobody is checked in here: the bank edits the roster itself, not a night. */
 const noNight = (r: SavedRoster): Tonight => ({ rosterId: r.id, here: [], guests: [], birthdays: [] });
@@ -285,6 +291,7 @@ function GroupView({
   const [name, setName] = useState('');
   const [role, setRole] = useState<Role>('leader');
   const [section, setSection] = useState<Section>('regulars');
+  const [draftDivisions, setDraftDivisions] = useState<Partial<Record<Side, Division>>>({});
   const [error, setError] = useState<string | null>(null);
 
   const empty = noNight(roster);
@@ -306,7 +313,9 @@ function GroupView({
       setError(result.reason);
       return;
     }
-    onChange({ ...roster, [section]: [...roster[section], makeDancer(result.name, role)] });
+    const made = makeDancer(result.name, role);
+    for (const side of divisionSides(made)) Object.assign(made, divisionPatch(side, draftDivisions[side]));
+    onChange({ ...roster, [section]: [...roster[section], made] });
     setName('');
     setError(null);
   }
@@ -338,6 +347,19 @@ function GroupView({
     return (
       <li key={d.id} className="dancer checkin__row">
         <span className="dancer__name">{d.name}</span>
+        {/* WSDC level, set once here and carried into every night (D-076). */}
+        <div className="division-pickers division-pickers--row">
+          {divisionSides(d).map((side) => (
+            <DivisionPicker
+              key={side}
+              id={`bank-division-${d.id}-${side}`}
+              label={SIDE_LABEL[side]}
+              srLabel={`${SIDE_LABEL[side]} level for ${d.name}`}
+              value={side === 'leaders' ? d.leadDivision : d.followDivision}
+              onChange={(v) => onChange(updateDancer(roster, empty, d.id, divisionPatch(side, v)).roster)}
+            />
+          ))}
+        </div>
         <div className="dancer__controls">
           <label className="dancer__role">
             <span className="visually-hidden">Role for {d.name}</span>
@@ -429,6 +451,71 @@ function GroupView({
             </button>
           </div>
         )}
+        <p className="list__caption">
+          Set each dancer&rsquo;s WSDC level once here. It comes with them every night and is used
+          when you match by division. Not set counts as Novice.
+        </p>
+
+        {/* In the scroll, not pinned: pinned, the form left room for two dancers on a phone. */}
+        <form className="add add--compact rosters__add" onSubmit={add} noValidate>
+          <label className="add__label" htmlFor="bank-name">
+            Add someone
+          </label>
+          <div className="groups__new">
+            <input
+              id="bank-name"
+              className="add__input"
+              type="text"
+              value={name}
+              placeholder="Sarah M"
+              autoComplete="off"
+              autoCapitalize="words"
+              onChange={(e) => {
+                setName(e.target.value);
+                if (error) setError(null);
+              }}
+              aria-invalid={error ? true : undefined}
+            />
+            <button className="add__submit groups__create" type="submit">
+              Add
+            </button>
+          </div>
+          <div className="rosters__opts">
+            <label className="dancer__role">
+              <span className="visually-hidden">Role</span>
+              <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+                {ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABELS[r]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="dancer__role">
+              <span className="visually-hidden">Add to</span>
+              <select value={section} onChange={(e) => setSection(e.target.value as Section)}>
+                <option value="regulars">To regulars</option>
+                <option value="pool">To the pool</option>
+              </select>
+            </label>
+          </div>
+          <div className="division-pickers rosters__levels">
+            {divisionSides({ id: '', name: '', role }).map((side) => (
+              <DivisionPicker
+                key={side}
+                id={`bank-draft-division-${side}`}
+                label={`${SIDE_LABEL[side]} level`}
+                value={draftDivisions[side]}
+                onChange={(v) => setDraftDivisions((cur) => ({ ...cur, [side]: v }))}
+              />
+            ))}
+          </div>
+          {error && (
+            <p className="add__error" role="alert">
+              {error}
+            </p>
+          )}
+        </form>
 
         {(['regulars', 'pool'] as const).map((s) => (
           <section className="list" key={s} aria-labelledby={`bank-${s}`}>
@@ -458,54 +545,6 @@ function GroupView({
         </section>
       </div>
 
-      <form className="add add--compact next--pinned" onSubmit={add} noValidate>
-        <label className="add__label" htmlFor="bank-name">
-          Add someone
-        </label>
-        <div className="groups__new">
-          <input
-            id="bank-name"
-            className="add__input"
-            type="text"
-            value={name}
-            placeholder="Sarah M"
-            autoComplete="off"
-            autoCapitalize="words"
-            onChange={(e) => {
-              setName(e.target.value);
-              if (error) setError(null);
-            }}
-            aria-invalid={error ? true : undefined}
-          />
-          <button className="add__submit groups__create" type="submit">
-            Add
-          </button>
-        </div>
-        <div className="rosters__opts">
-          <label className="dancer__role">
-            <span className="visually-hidden">Role</span>
-            <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_LABELS[r]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="dancer__role">
-            <span className="visually-hidden">Add to</span>
-            <select value={section} onChange={(e) => setSection(e.target.value as Section)}>
-              <option value="regulars">To regulars</option>
-              <option value="pool">To the pool</option>
-            </select>
-          </label>
-        </div>
-        {error && (
-          <p className="add__error" role="alert">
-            {error}
-          </p>
-        )}
-      </form>
 
       {removing && (
         <ConfirmDialog

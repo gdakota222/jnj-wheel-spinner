@@ -3459,3 +3459,17 @@
   color: var(--text-dim);
   font-size: var(--step--1);
 }
+
+/* WSDC level in the Add form on Rosters (D-076): one compact row. */
+.rosters__levels {
+  margin-top: var(--gap-xs);
+  gap: var(--gap-xs) var(--gap-sm);
+}
+
+.rosters__levels .division-picker select {
+  min-height: 40px;
+}
+
+.rosters__add {
+  margin-bottom: var(--gap);
+}

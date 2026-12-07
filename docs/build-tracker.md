@@ -97,6 +97,20 @@ backlog, worked through in order of what actually broke the night.
 
 ## Build log
 
+### 2026-12-06 — 1.1.0: WSDC levels on the Rosters page (built, not pushed)
+
+The owner asked to set each dancer's WSDC level on the Rosters page, so it is not typed in every
+night (D-076).
+
+- Every dancer on a roster has a level picker under their name: *Lead* for a leader, *Follow* for a
+  follower, both for a switch (WSDC levels are per role). *Not set* still counts as Novice (D-061).
+- The *Add someone* form has the same picker(s), following the chosen role.
+- Levels live on the roster, so every night starts with them, and a fix made during a night still
+  goes back to the roster (D-071). They matter only when *Match by division* is on.
+- The Add form moved from pinned at the bottom into the top of the scrolling list: pinned, with the
+  level row, it left room for about two dancers on a phone.
+- Verified at 375×812: a level set on Rosters is saved to the roster; no page scroll. 191 tests pass.
+
 ### 2026-12-06 — 1.1.0 revised again: one word, Roster, and the words explained (built, not pushed)
 
 The owner's second round of notes (D-075):
@@ -1898,6 +1912,11 @@ Adopted 2026-12-06 from the owner's second notes. The app says *roster* for a sa
 which opens Who's here. The roster words get a one-time pop-up and a caption under each list.
 Mine, open to change: Edit goes to Who's here (that is where in and out is set), not to a separate
 editor; Quick list wording now says *night* instead of *practice*.
+
+### D-076 — WSDC level is set on the roster
+Adopted 2026-12-06. The Rosters page sets each dancer's WSDC level (lead and/or follow, by role),
+stored on the roster and carried into every night. Shown always on Rosters, even when no roster
+matches by division, because it is about the person, not the night.
 
 ## Known issues and in-flight notes
 
