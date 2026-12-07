@@ -1,6 +1,6 @@
 # Build Tracker — v1.0
 
-**Current version:** **1.1.0 live** (saved rosters), pushed 2026-12-06 · **1.1.1 built 2026-12-06, not pushed** (sharing)
+**Current version:** **1.1.1 live** (sharing a roster), pushed 2026-12-06
 **Current phase:** v1.1. Saved rosters built; sharing by QR next, once the owner answers D-073's questions. Polish on hold until more people use it
 **Last updated:** 2026-12-06
 **Companion docs:** [intent.md](intent.md) · [prd.md](prd.md) · [stack.md](stack.md) · [prompts.md](prompts.md)
@@ -68,7 +68,7 @@ code drop — something that can be opened on the tablet and looked at.
 | **0.16.1–0.16.4** | Support and setup polish | Ko-fi, Venmo and QR codes on About; the owner's avatar; setup asks How it runs first and scrolls itself to the next question | ✅ Shipped 2026-10-24 |
 | **1.0.0** | **Live** | Both event blockers closed and the app run by someone other than its author | ✅ **Declared 2026-10-24** — bar met in rehearsal Round 4; same code as 0.16.4 (D-067) |
 | **1.1.0** | Saved rosters | Groups with Regulars and a Pool, the 1.0 list carried over as *My roster*, the nightly check-in, remembered How it runs, the end-of-night question; revised for the owner's notes: Rosters tile, Group tab, nights saved by date (D-074) | ✅ Shipped 2026-12-06 after the owner tried it and asked for D-074 to D-077 |
-| **1.1.1** | Share a roster | QR code and a code to text; receive by in-app camera or paste; same-name choices; similar-name check; roster Tools. Took in 1.1.2's camera (D-079) | 🔨 Built 2026-12-06 — not pushed; camera untested on a real phone |
+| **1.1.1** | Share a roster | QR code and a code to text; receive by in-app camera or paste; same-name choices; similar-name check; roster Tools. Took in 1.1.2's camera (D-079) | ✅ Shipped 2026-12-06 — camera still to be tried on the owner's Android, then an iPhone |
 | **1.1.2** | Receive by camera | Camera preview inside the app; Chrome's built-in reader, a small bundled decoder for iPhone | Planned (D-072) — needs a real phone and an iPhone |
 
 **Why 0.9.x exists and was not planned.** The ladder above was written before the app had ever
@@ -97,7 +97,13 @@ backlog, worked through in order of what actually broke the night.
 
 ## Build log
 
-### 2026-12-06 — 1.1.1: sharing a roster (built, not pushed)
+### 2026-12-06 — 1.1.1 shipped
+
+Pushed on the owner's say-so (`c9b5d3c..e55441d`); the Pages deploy passed and the live site shows
+Version 1.1.1 after one reload (the offline cache serves the old version first, as designed). Next:
+the owner tries the camera on his Android against the live site, then an iPhone later in the week.
+
+### 2026-12-06 — 1.1.1: sharing a roster
 
 Built on D-078's answers and the owner's go-ahead (D-079). 1.1.2's in-app camera is folded in.
 
