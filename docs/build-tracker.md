@@ -1,6 +1,6 @@
 # Build Tracker — v1.0
 
-**Current version:** 1.0.0 live · **1.1.0 built 2026-12-06, not yet pushed** (saved rosters)
+**Current version:** **1.1.0 live** (saved rosters), pushed 2026-12-06
 **Current phase:** v1.1. Saved rosters built; sharing by QR next, once the owner answers D-073's questions. Polish on hold until more people use it
 **Last updated:** 2026-12-06
 **Companion docs:** [intent.md](intent.md) · [prd.md](prd.md) · [stack.md](stack.md) · [prompts.md](prompts.md)
@@ -67,7 +67,7 @@ code drop — something that can be opened on the tablet and looked at.
 | **0.16.0** | Divisions on the wheel | The second spin shows only partners in the same division, labelled as such; re-spin aims at the right pool | ✅ Shipped 2026-10-24 |
 | **0.16.1–0.16.4** | Support and setup polish | Ko-fi, Venmo and QR codes on About; the owner's avatar; setup asks How it runs first and scrolls itself to the next question | ✅ Shipped 2026-10-24 |
 | **1.0.0** | **Live** | Both event blockers closed and the app run by someone other than its author | ✅ **Declared 2026-10-24** — bar met in rehearsal Round 4; same code as 0.16.4 (D-067) |
-| **1.1.0** | Saved rosters | Groups with Regulars and a Pool, the 1.0 list carried over as *My roster*, the nightly check-in, remembered How it runs, the end-of-night question; revised for the owner's notes: Rosters tile, Group tab, nights saved by date (D-074) | 🔨 Built 2026-12-06 — not pushed; waiting on the owner's review (D-071) |
+| **1.1.0** | Saved rosters | Groups with Regulars and a Pool, the 1.0 list carried over as *My roster*, the nightly check-in, remembered How it runs, the end-of-night question; revised for the owner's notes: Rosters tile, Group tab, nights saved by date (D-074) | ✅ Shipped 2026-12-06 after the owner tried it and asked for D-074 to D-077 |
 | **1.1.1** | Share a roster | Share Roster shows a QR code; a copy-and-paste code to send and receive | Planned (D-072) — needs D-073's answers |
 | **1.1.2** | Receive by camera | Camera preview inside the app; Chrome's built-in reader, a small bundled decoder for iPhone | Planned (D-072) — needs a real phone and an iPhone |
 
@@ -97,7 +97,14 @@ backlog, worked through in order of what actually broke the night.
 
 ## Build log
 
-### 2026-12-06 — 1.1.0: Add folded away, and wheel nights saved whole (built, not pushed)
+### 2026-12-06 — 1.1.0 shipped
+
+The owner said "push it live" after trying every revision in the browser. Pushed `main`
+(`80a52cd..94b4e36`); the Pages deploy passed and the live site shows Version 1.1.0 with the
+Rosters tile. Still not tested end to end: a live wheel night with a crowned couple and an all-skate
+through to the save. The deploy warns that `actions/deploy-pages@v4` runs on a deprecated Node 20.
+
+### 2026-12-06 — 1.1.0: Add folded away, and wheel nights saved whole
 
 The owner's next notes (D-077), aimed at less scrolling:
 
