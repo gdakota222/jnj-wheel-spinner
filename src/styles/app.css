@@ -3490,3 +3490,103 @@
 .night__summary {
   margin: 0 0 var(--gap-sm);
 }
+
+/* ------------------------------------------- sharing and tools (D-079) */
+
+.qr {
+  display: block;
+  width: min(100%, 300px);
+  height: auto;
+  margin: var(--gap-sm) auto;
+  border-radius: var(--radius-sm);
+}
+
+.share__buttons {
+  justify-content: center;
+}
+
+.receive__open {
+  width: 100%;
+  margin-top: var(--gap-sm);
+}
+
+.receive__paste {
+  margin-top: var(--gap);
+}
+
+.receive__code {
+  min-height: 4.5rem;
+  font-family: ui-monospace, monospace;
+  font-size: var(--step--1);
+  resize: vertical;
+}
+
+.scanner__video {
+  display: block;
+  width: 100%;
+  max-height: 50vh;
+  object-fit: cover;
+  background: #000;
+  border-radius: var(--radius-sm);
+}
+
+.tools {
+  margin-bottom: var(--gap-sm);
+  padding: var(--gap-xs);
+}
+
+.tools__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tools__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: var(--touch);
+  padding: var(--gap-xs) var(--gap-sm);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tools__item:hover,
+.tools__item[aria-expanded='true'] {
+  background: var(--surface-raised);
+}
+
+.tools__label {
+  font-weight: 650;
+}
+
+.tools__note {
+  color: var(--text-faint);
+  font-size: var(--step--1);
+}
+
+.tools__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-xs);
+  padding: var(--gap-xs) var(--gap-sm) var(--gap-sm);
+}
+
+.tools__pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-xs);
+}
+
+.tools__select select {
+  flex: 1;
+}

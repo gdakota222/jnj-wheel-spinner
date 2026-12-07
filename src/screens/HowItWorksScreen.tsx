@@ -34,6 +34,14 @@ const TABS: { id: string; label: string; items: Item[] }[] = [
         what: 'Each saved roster has Regulars and a Pool. Pick one on the Roster tab at setup, make a new one there, or run with no roster. Rename, delete and past nights live in Rosters on the title screen.',
       },
       {
+        name: 'Sharing a roster',
+        what: 'Rosters › a roster › Tools › Share shows a QR code and a code to text. The other phone uses Receive a roster: scan or paste. Same name? Keep both, rename, or merge with either side winning.',
+      },
+      {
+        name: 'Roster tools',
+        what: 'Check for similar names, merge two people who are one person, merge another roster in, copy a roster, rename or delete.',
+      },
+      {
         name: 'Who’s here',
         what: 'Regulars start checked in; untick anyone who is out. Tick pool dancers in. Add a guest for tonight only.',
       },

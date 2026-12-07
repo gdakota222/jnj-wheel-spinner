@@ -5,6 +5,8 @@ import { divisionSides, type Division, type Side } from '../domain/divisions';
 import { HoldButton } from '../components/HoldButton';
 import { ROSTER_TERMS, RosterTermsDialog } from '../components/RosterTerms';
 import { hasSeenTip, markTipSeen } from '../storage';
+import { MergeView, ReceiveView, ShareView } from './RosterShare';
+import { copyRoster, freeRosterName, lookAlikesWithin, mergePeople, type Priority } from '../domain/share';
 import { ROLE_LABELS, makeDancer, type Dancer, type Role } from '../domain/roster';
 import {
   checkNewName,
@@ -28,6 +30,8 @@ type Props = {
   rosters: SavedRoster[];
   nights: NightLog[];
   onCreate: (name: string) => void;
+  /** A roster received, or copied, saved as a new one. */
+  onAddRoster: (roster: SavedRoster) => void;
   onChange: (roster: SavedRoster) => void;
   onDelete: (id: string) => void;
   onDeleteNight: (id: string) => void;
@@ -59,11 +63,13 @@ export function RostersScreen({
   rosters,
   nights,
   onCreate,
+  onAddRoster,
   onChange,
   onDelete,
   onDeleteNight,
   onBack,
 }: Props) {
+  const [receiving, setReceiving] = useState(false);
   const [tab, setTab] = useState<Tab>('groups');
   const [openGroupId, setOpenGroupId] = useState<string | null>(null);
   const [openNightId, setOpenNightId] = useState<string | null>(null);
@@ -80,6 +86,25 @@ export function RostersScreen({
   const sorted = sortNights(nights);
   const openNight = nights.find((n) => n.id === openNightId) ?? null;
   const openGroup = rosters.find((r) => r.id === openGroupId) ?? null;
+
+  if (receiving) {
+    return (
+      <ReceiveView
+        rosters={rosters}
+        onAdd={(r) => {
+          onAddRoster(r);
+          setReceiving(false);
+          setOpenGroupId(r.id);
+        }}
+        onMerge={(r) => {
+          onChange(r);
+          setReceiving(false);
+          setOpenGroupId(r.id);
+        }}
+        onBack={() => setReceiving(false)}
+      />
+    );
+  }
 
   if (openNight) {
     return (
@@ -114,6 +139,10 @@ export function RostersScreen({
         }}
         onBack={() => setOpenGroupId(null)}
         onExplain={() => setTerms(true)}
+        onCopy={(copy) => {
+          onAddRoster(copy);
+          setOpenGroupId(copy.id);
+        }}
       />
       </>
     );
@@ -192,7 +221,18 @@ export function RostersScreen({
               })}
             </ul>
           )
-        ) : sorted.length === 0 ? (
+        ) : null}
+        {tab === 'groups' && (
+          <button
+            className="menu__item groups__pick groups__add receive__open"
+            type="button"
+            onClick={() => setReceiving(true)}
+          >
+            <span className="menu__label">Receive a roster</span>
+            <span className="menu__note">Scan someone&rsquo;s QR code, or paste their code</span>
+          </button>
+        )}
+        {tab === 'groups' ? null : sorted.length === 0 ? (
           <p className="list__empty groups__empty">
             Nights you save at the end of a session show up here, by date, with who danced with
             whom.
@@ -277,7 +317,10 @@ type GroupViewProps = {
   onDelete: () => void;
   onBack: () => void;
   onExplain: () => void;
+  onCopy: (copy: SavedRoster) => void;
 };
+
+type Tool = 'similar' | 'people' | 'other' | null;
 
 /** One group, opened up: its people, its past nights, its name. */
 function GroupView({
@@ -289,7 +332,22 @@ function GroupView({
   onDelete,
   onBack,
   onExplain,
+  onCopy,
 }: GroupViewProps) {
+  /** Tools fold away like Add does (D-079). */
+  const [tools, setTools] = useState(false);
+  const [tool, setTool] = useState<Tool>(null);
+  const [sharing, setSharing] = useState(false);
+  const [keepId, setKeepId] = useState('');
+  const [dropId, setDropId] = useState('');
+  const [confirmPeople, setConfirmPeople] = useState(false);
+  const others = rosters.filter((r) => r.id !== roster.id);
+  const [otherId, setOtherId] = useState('');
+  const [priority, setPriority] = useState<Priority>('mine');
+  const [mergingFrom, setMergingFrom] = useState<SavedRoster | null>(null);
+  const lookAlikes = lookAlikesWithin(roster);
+  const everyone = [...roster.regulars, ...roster.pool];
+  const byId = (id: string) => everyone.find((d) => d.id === id);
   const [renaming, setRenaming] = useState(false);
   const [renameDraft, setRenameDraft] = useState(roster.name);
   const [renameError, setRenameError] = useState<string | null>(null);
@@ -304,6 +362,24 @@ function GroupView({
   const [error, setError] = useState<string | null>(null);
 
   const empty = noNight(roster);
+
+  if (sharing) return <ShareView roster={roster} onBack={() => setSharing(false)} />;
+  if (mergingFrom) {
+    return (
+      <MergeView
+        target={roster}
+        incoming={mergingFrom}
+        priority={priority}
+        backLabel={roster.name}
+        onBack={() => setMergingFrom(null)}
+        onDone={(r) => {
+          onChange(r);
+          setMergingFrom(null);
+          setTool(null);
+        }}
+      />
+    );
+  }
 
   function saveRename() {
     const result = checkRosterName(renameDraft, rosters, roster.id);
@@ -452,18 +528,205 @@ function GroupView({
             <button
               className="dancer__remove"
               type="button"
+              aria-expanded={tools}
               onClick={() => {
-                setRenameDraft(roster.name);
-                setRenameError(null);
-                setRenaming(true);
+                setTools((t) => !t);
+                setTool(null);
               }}
             >
-              Rename or delete
+              {tools ? 'Close tools' : 'Tools'}
             </button>
             <button className="dancer__remove" type="button" onClick={onExplain}>
               Help
             </button>
           </div>
+        )}
+
+        {tools && !renaming && (
+          <section className="card tools" aria-label="Roster tools">
+            <ul className="tools__list">
+              <li>
+                <button className="tools__item" type="button" onClick={() => setSharing(true)}>
+                  <span className="tools__label">Share this roster</span>
+                  <span className="tools__note">QR code, or a code to text</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  className="tools__item"
+                  type="button"
+                  aria-expanded={tool === 'similar'}
+                  onClick={() => setTool(tool === 'similar' ? null : 'similar')}
+                >
+                  <span className="tools__label">Check for similar names</span>
+                  <span className="tools__note">
+                    {lookAlikes.length === 0
+                      ? 'None found'
+                      : `${lookAlikes.length} ${lookAlikes.length === 1 ? 'pair' : 'pairs'} to look at`}
+                  </span>
+                </button>
+                {tool === 'similar' && (
+                  <div className="tools__panel">
+                    {lookAlikes.length === 0 ? (
+                      <p className="list__caption">No two names here look like the same person.</p>
+                    ) : (
+                      lookAlikes.map(({ a, b }) => (
+                        <div key={a.id + b.id} className="tools__pair">
+                          <span>
+                            {a.name} and {b.name}
+                          </span>
+                          <button
+                            className="dancer__remove"
+                            type="button"
+                            onClick={() => {
+                              setKeepId(a.id);
+                              setDropId(b.id);
+                              setTool('people');
+                            }}
+                          >
+                            Same person?
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </li>
+              <li>
+                <button
+                  className="tools__item"
+                  type="button"
+                  aria-expanded={tool === 'people'}
+                  onClick={() => setTool(tool === 'people' ? null : 'people')}
+                >
+                  <span className="tools__label">Merge two people</span>
+                  <span className="tools__note">When one person is on here twice</span>
+                </button>
+                {tool === 'people' && (
+                  <div className="tools__panel">
+                    <label className="division-picker tools__select">
+                      <span className="division-picker__label">Keep</span>
+                      <select value={keepId} onChange={(e) => setKeepId(e.target.value)}>
+                        <option value="">Choose…</option>
+                        {everyone.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="division-picker tools__select">
+                      <span className="division-picker__label">Fold in</span>
+                      <select value={dropId} onChange={(e) => setDropId(e.target.value)}>
+                        <option value="">Choose…</option>
+                        {everyone
+                          .filter((d) => d.id !== keepId)
+                          .map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.name}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <p className="list__caption">
+                      The kept name and details stay; anything blank is filled from the other. A
+                      Regular on either stays a Regular.
+                    </p>
+                    <button
+                      className="add__submit"
+                      type="button"
+                      disabled={!keepId || !dropId || keepId === dropId}
+                      onClick={() => setConfirmPeople(true)}
+                    >
+                      Merge them
+                    </button>
+                  </div>
+                )}
+              </li>
+              {others.length > 0 && (
+                <li>
+                  <button
+                    className="tools__item"
+                    type="button"
+                    aria-expanded={tool === 'other'}
+                    onClick={() => setTool(tool === 'other' ? null : 'other')}
+                  >
+                    <span className="tools__label">Merge another roster in</span>
+                    <span className="tools__note">Bring its people into {roster.name}</span>
+                  </button>
+                  {tool === 'other' && (
+                    <div className="tools__panel">
+                      <label className="division-picker tools__select">
+                        <span className="division-picker__label">From</span>
+                        <select value={otherId} onChange={(e) => setOtherId(e.target.value)}>
+                          <option value="">Choose a roster…</option>
+                          {others.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <fieldset className="roles">
+                        <legend className="add__label">Where both have someone</legend>
+                        <button
+                          type="button"
+                          className="roles__option"
+                          aria-pressed={priority === 'mine'}
+                          onClick={() => setPriority('mine')}
+                        >
+                          {roster.name} wins
+                        </button>
+                        <button
+                          type="button"
+                          className="roles__option"
+                          aria-pressed={priority === 'theirs'}
+                          onClick={() => setPriority('theirs')}
+                        >
+                          The other wins
+                        </button>
+                      </fieldset>
+                      <p className="list__caption">The other roster is left as it is.</p>
+                      <button
+                        className="add__submit"
+                        type="button"
+                        disabled={!otherId}
+                        onClick={() => setMergingFrom(others.find((r) => r.id === otherId) ?? null)}
+                      >
+                        Next: check the merge
+                      </button>
+                    </div>
+                  )}
+                </li>
+              )}
+              <li>
+                <button
+                  className="tools__item"
+                  type="button"
+                  onClick={() =>
+                    onCopy(copyRoster(roster, freeRosterName(`${roster.name} (copy)`, rosters)))
+                  }
+                >
+                  <span className="tools__label">Copy this roster</span>
+                  <span className="tools__note">A separate copy to change freely</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  className="tools__item"
+                  type="button"
+                  onClick={() => {
+                    setRenameDraft(roster.name);
+                    setRenameError(null);
+                    setRenaming(true);
+                  }}
+                >
+                  <span className="tools__label">Rename or delete</span>
+                  <span className="tools__note">Past nights stay either way</span>
+                </button>
+              </li>
+            </ul>
+          </section>
         )}
         {/* In the scroll, not pinned, and only when asked for: pinned, the form left room
             for two dancers on a phone. */}
@@ -563,6 +826,22 @@ function GroupView({
         </section>
       </div>
 
+
+      {confirmPeople && byId(keepId) && byId(dropId) && (
+        <ConfirmDialog
+          title={`Fold ${byId(dropId)!.name} into ${byId(keepId)!.name}?`}
+          body={`${byId(keepId)!.name} stays, with anything blank filled in from ${byId(dropId)!.name}. ${byId(dropId)!.name} comes off ${roster.name}. Past nights keep the names as they were.`}
+          confirmLabel="Merge them"
+          onConfirm={() => {
+            onChange(mergePeople(roster, keepId, dropId));
+            setConfirmPeople(false);
+            setKeepId('');
+            setDropId('');
+            setTool(null);
+          }}
+          onCancel={() => setConfirmPeople(false)}
+        />
+      )}
 
       {removing && (
         <ConfirmDialog

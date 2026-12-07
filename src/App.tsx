@@ -711,6 +711,7 @@ export default function App() {
           const made = makeRoster(name);
           setRosters((all) => [...all, made]);
         }}
+        onAddRoster={(r) => setRosters((all) => [...all, r])}
         onChange={updateRoster}
         onDelete={(id) => {
           setRosters((all) => all.filter((r) => r.id !== id));

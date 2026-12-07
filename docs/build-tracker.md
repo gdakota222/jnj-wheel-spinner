@@ -1,6 +1,6 @@
 # Build Tracker — v1.0
 
-**Current version:** **1.1.0 live** (saved rosters), pushed 2026-12-06
+**Current version:** **1.1.0 live** (saved rosters), pushed 2026-12-06 · **1.1.1 built 2026-12-06, not pushed** (sharing)
 **Current phase:** v1.1. Saved rosters built; sharing by QR next, once the owner answers D-073's questions. Polish on hold until more people use it
 **Last updated:** 2026-12-06
 **Companion docs:** [intent.md](intent.md) · [prd.md](prd.md) · [stack.md](stack.md) · [prompts.md](prompts.md)
@@ -68,7 +68,7 @@ code drop — something that can be opened on the tablet and looked at.
 | **0.16.1–0.16.4** | Support and setup polish | Ko-fi, Venmo and QR codes on About; the owner's avatar; setup asks How it runs first and scrolls itself to the next question | ✅ Shipped 2026-10-24 |
 | **1.0.0** | **Live** | Both event blockers closed and the app run by someone other than its author | ✅ **Declared 2026-10-24** — bar met in rehearsal Round 4; same code as 0.16.4 (D-067) |
 | **1.1.0** | Saved rosters | Groups with Regulars and a Pool, the 1.0 list carried over as *My roster*, the nightly check-in, remembered How it runs, the end-of-night question; revised for the owner's notes: Rosters tile, Group tab, nights saved by date (D-074) | ✅ Shipped 2026-12-06 after the owner tried it and asked for D-074 to D-077 |
-| **1.1.1** | Share a roster | Share Roster shows a QR code; a copy-and-paste code to send and receive | Planned (D-072); D-073 answered in D-078 |
+| **1.1.1** | Share a roster | QR code and a code to text; receive by in-app camera or paste; same-name choices; similar-name check; roster Tools. Took in 1.1.2's camera (D-079) | 🔨 Built 2026-12-06 — not pushed; camera untested on a real phone |
 | **1.1.2** | Receive by camera | Camera preview inside the app; Chrome's built-in reader, a small bundled decoder for iPhone | Planned (D-072) — needs a real phone and an iPhone |
 
 **Why 0.9.x exists and was not planned.** The ladder above was written before the app had ever
@@ -96,6 +96,34 @@ backlog, worked through in order of what actually broke the night.
 ---
 
 ## Build log
+
+### 2026-12-06 — 1.1.1: sharing a roster (built, not pushed)
+
+Built on D-078's answers and the owner's go-ahead (D-079). 1.1.2's in-app camera is folded in.
+
+- **Share.** A roster's *Tools › Share this roster* shows a QR code and *Copy code* (and *Send…*
+  where the phone offers it). The code is the roster as compact JSON, deflated and base64url'd,
+  tagged `JNJR1.`; the QR is the same text. It carries the people (name, role, WSDC levels, Regular
+  or Pool) and How it runs; never past nights or birthdays. The screen says it is a one-time copy.
+- **Receive.** *Rosters › Receive a roster*: *Scan the QR code* opens the camera in the app, or paste
+  the code. Chrome on Android reads codes with its own detector; elsewhere `jsqr` is loaded the first
+  time the camera opens (never on a phone that does not need it). A blocked or missing camera says so
+  and points to pasting. A code from a newer version says "update the app"; a damaged one says so.
+- **Same name.** Four choices, each described on screen: *Keep both* (saved as "Name (2)"), *Rename
+  it*, *Merge, keep mine*, *Merge, take theirs*.
+- **Merge check.** Before merging, names that look alike ("Ana B" and "Ana Brown", "Ana B" and "Anna
+  B"; not "Ana B" and "Ana K") are asked about one by one, *Different people* by default; then the
+  result is counted: added, updated, already matching. Nobody is removed or doubled.
+- **Roster tools** (a *Tools* button beside *+ Add someone* and *Help*): Share this roster, Check for
+  similar names, Merge two people, Merge another roster in, Copy this roster, Rename or delete (moved
+  here from the action row).
+- Libraries added, pinned: `uqr@0.1.3` (MIT, draws the QR) and `jsqr@1.4.0` (Apache-2.0, reads it
+  where the browser cannot). 0 production vulnerabilities.
+- Verified in the browser at 375×812: the QR renders and `jsqr` decodes it back to the same code;
+  pasting a code; the same-name choices; the merge check with a look-alike and its counts (backed out,
+  nothing saved); the Tools panel; the blocked-camera message. **Not verified: the camera on a real
+  phone.** Camera access needs HTTPS, so the first real test is on the live site, on the owner's
+  Android, then an iPhone later in the week (D-078). 206 tests pass (14 new).
 
 ### 2026-12-06 — 1.1.0 shipped
 
@@ -1961,6 +1989,16 @@ Answered by the owner 2026-12-06, one at a time:
    roster wins). Mine, open to change: a detail left blank on the winning side (a WSDC level never
    set) is filled from the other; the winning side also decides whether someone is a Regular or in
    the Pool; nobody appears twice; past nights are never touched.
+
+### D-079 — Sharing as built
+Adopted 2026-12-06 with the owner's go-ahead on six recommendations: share people, roles, levels and
+How it runs, never past nights or birthdays; say it is a one-time copy; merges never remove anyone;
+match people by name with a look-alike check the receiver answers, and a merge tool in each roster
+to fix a slip later; a version tag so an older app asks for an update; a night under way is not a
+risk, since Rosters cannot be opened while a session runs and a merge only adds or updates. His
+addition: similar names are confirmed by the receiver, and *Merge two people* lives in the roster's
+Tools. Mine, open to change: *Different people* is the default answer; the camera was folded into
+1.1.1 rather than waiting for 1.1.2.
 
 ## Known issues and in-flight notes
 

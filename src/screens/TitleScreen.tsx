@@ -93,7 +93,7 @@ export function TitleScreen({
       {/* What is not here yet, said plainly — principle 1 — in one line rather
           than three buttons that cannot be pressed. */}
       <p className="coming">
-        Coming: roster sharing and Options · Share Bundles in v1.4
+        Coming: Options · Share Bundles in v1.4
       </p>
 
       <footer className="shell__foot">

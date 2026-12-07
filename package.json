@@ -1,7 +1,7 @@
 {
   "name": "jnj-wheel-spinner",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.1.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,8 +13,10 @@
     "share": "node scripts/generate-share-guide.mjs"
   },
   "dependencies": {
+    "jsqr": "1.4.0",
     "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react-dom": "^19.2.8",
+    "uqr": "0.1.3"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",
